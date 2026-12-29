@@ -1,7 +1,7 @@
 // Semua hitungan pola. Tidak menyentuh DOM, jadi bisa dites langsung dengan Node.
 
 import { RESEP } from './resep.js';
-import { hitungJaring, hitungDaun } from './jaring.js';
+import { hitungJaring, hitungDaun, rapikanPola, CORAK } from './jaring.js';
 import { hitungGranny, hitungRakit, rapikanKardigan, teksGranny, BENANG_KARDIGAN } from './kardigan.js';
 import { balik, rapikanUbin, tulisLangkah, barisMozaik } from './mozaik.js';
 import { UJUNG, adaKosong, bisaKosong, satukan, sesuaikan, langkahLembar, rapikanLembar } from './lembar.js';
@@ -57,7 +57,7 @@ const LANGKAH = { mr: [0, 1], sc: [1, 1], inc: [1, 2], dec: [2, 1], puff: [1, 1]
 export const uraikan = s => s.split(', ').map(x => { const [, n, op] = x.match(/^(?:(\d+) )?(\S+)$/); return { op, n: +(n || 1) }; });
 
 export function hitungBentuk(p, ukur, chart, kidal = false) {
-  return p.tipe === 'tetap' ? hitungTetap(p, ukur) : p.tipe === 'jaring' ? hitungJaring(p, ukur) : p.tipe === 'daun' ? hitungDaun(p, ukur) : p.tipe === 'granny' ? hitungGranny(p, ukur, kidal) : p.tipe === 'rakit' ? hitungRakit(p, ukur, kidal) : hitungUkuran(p, ukur, chart, kidal);
+  return p.tipe === 'tetap' ? hitungTetap(p, ukur) : p.tipe === 'jaring' ? hitungJaring(p, ukur, kidal) : p.tipe === 'daun' ? hitungDaun(p, ukur) : p.tipe === 'granny' ? hitungGranny(p, ukur, kidal) : p.tipe === 'rakit' ? hitungRakit(p, ukur, kidal) : hitungUkuran(p, ukur, chart, kidal);
 }
 function hitungTetap(p, ukur) {
   const R = RESEP[p.resep], lt = 10 / ukur.tus, tb = 10 / ukur.bar, putaran = [], kaki = [], tengah = { ...R.punggung };
@@ -196,10 +196,10 @@ export function urutkanTusukan(h) {
   const hasil = [];
   for (const q of h.putaran) {
     let k = 0, lubang = 0;
-    const taruh = (op, asal, diri) => hasil.push({ no: q.no, k: k++, n: q.n, op, asal, diri, hex: q.sel ? q.sel[k - 1] : q.hex }); // diri: lubangnya di putaran yang sama
+    const taruh = (op, asal, diri, ke, penuh) => hasil.push({ no: q.no, k: k++, n: q.n, op, asal, diri, ke, penuh, hex: q.sel ? q.sel[k - 1] : q.hex }); // diri: lubangnya di putaran yang sama
     const sc = () => taruh('sc', [lubang++]);
     if (q.jenis === 'mr') { while (k < q.n) taruh('mr', []); continue; }
-    if (q.tusuk) { for (const t of q.tusuk) taruh(t.op, t.asal, t.diri); continue; }
+    if (q.tusuk) { for (const t of q.tusuk) taruh(t.op, t.asal, t.diri, t.ke, t.penuh); continue; }
     if (q.ops) {
       for (const { op, n } of q.ops) for (let i = 0; i < n; i++) {
         if (op === 'dec') { taruh('dec', [lubang, lubang + 1]); lubang += 2; }
@@ -429,7 +429,7 @@ export function rapikanBentuk(p = {}) {
   if (!warna.length) warna.push({ dari: 1, hex: '#ff9ec4' });
   const kardigan = p.tipe === 'granny' || p.tipe === 'rakit'; if (kardigan) { BENANG_KARDIGAN.slice(0, p.tipe === 'rakit' ? 1 : 5).forEach(([hex, s], i) => { warna[i] = { dari: 1, hex: daftar(p.warna)[i] ? warna[i].hex : hex, s }; }); warna.length = p.tipe === 'rakit' ? 1 : 5; }
   warna[0].dari = 1;
-  const m = p.motif, tetap = p.tipe === 'tetap' && Object.hasOwn(RESEP, p.resep);
+  const pola = p.tipe === 'jaring' ? rapikanPola(p.pola) : undefined, m = p.motif, tetap = p.tipe === 'tetap' && Object.hasOwn(RESEP, p.resep);
   return {
     id: teks(p.id, idBaru()), jenis: 'bentuk', nama: teks(p.nama, 'Bagian'), tipe: tetap ? 'tetap' : pilih(p.tipe, 'bola', ...Object.keys(TIPE), 'jaring', 'daun', 'granny', 'rakit'), resep: tetap ? p.resep : undefined,
     w, w2: batas(p.w2, 0, 60, w / 2), h: batas(p.h, .5, 80, 8), buka: batas(p.buka, 0, 60, 0), rantai: !!p.rantai, dari: pilih(p.dari, 'bawah', 'atas'), pas: !!p.pas, isi: p.isi !== false,
@@ -437,7 +437,7 @@ export function rapikanBentuk(p = {}) {
     x: batas(p.x, -60, 60, 0), y: batas(p.y, -60, 100, 0), z: batas(p.z, -60, 60, 0), miring: batas(p.miring, -180, 180, 0),
     motif: m && typeof m === 'object' ? { id: teks(m.id, ''), naik: Math.round(batas(m.naik, -200, 200, 0)), geser: Math.round(batas(m.geser, -300, 300, 0)), ulang: !!m.ulang } : null,
     hias: pilih(p.hias, undefined, 'tulisan', 'mozaik', 'polos'), mozaik: p.hias && p.mozaik ? { ...rapikanUbin(p.mozaik, true), hex: hexOk(p.mozaik.hex, '#7d1128') } : undefined, biji: p.biji ? { hex: hexOk(p.biji.hex, '#141414') } : undefined,
-    ...(p.tipe === 'jaring' && { lubang: Math.round(batas(p.lubang, 1, 3, 2)), tali: batas(p.tali, 0, 150, 35) }), ...(kardigan && rapikanKardigan(p, p.tipe)),
+    ...(p.tipe === 'jaring' && { lubang: Math.round(batas(p.lubang, 1, 3, 2)), tali: batas(p.tali, 0, 150, 35), pola, corak: pilih(p.corak, 'polos', ...Object.keys(CORAK), ...(pola ? ['sendiri'] : [])) }), ...(kardigan && rapikanKardigan(p, p.tipe)),
   };
 }
 export function rapikanGambar(c = {}) {

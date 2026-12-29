@@ -91,7 +91,7 @@ export function buatPreview(wadah, saatPilih) {
     }
     if (t.op === 'dc' || t.op === 'kelopak') {
       const q = titik(b, t.no, t.k, t.n, .5), p = Math.hypot(h.r[t.no] - h.r[t.no - 1], h.y[t.no] - h.y[t.no - 1]);
-      return t.op === 'dc' ? pasang(q, h.lt * .95, p * .92, h.lt * .85) : pasang(q, h.lt * 2.9, p * .92, h.lt * 1.1);
+      return t.op === 'dc' ? pasang(q, h.lt * (t.penuh ? 1.65 : .95), p * (t.penuh ? 1.06 : .92), h.lt * .85) : pasang(q, h.lt * 2.9, p * .92, h.lt * 1.1);
     }
     if (h.tali?.no === t.no) return pasang(titik(b, t.no, t.k, t.n), h.lt * 1.15, h.tb * 1.2, h.lt);
     if (t.op === 'turun') { const q = titik(b, t.no, t.k, t.n, 0); q.pos.addScaledVector(q.N, h.lt * .16); return pasang(q, h.lt * 1.12, h.tb * 1.75, h.lt * .85); }
@@ -305,6 +305,11 @@ export function buatPreview(wadah, saatPilih) {
     main(t) { const ganti = (t === null) !== (langkah === null); langkah = t; if (ganti) susun(); else { terapkanLangkah(); minta(); } },
     ikuti(v) { ikut = v; terapkanLangkah(); minta(); },
     pas() { pas(true); minta(); }, tengok,
+    foto(w = 1000, t = 720) { // gambar diam untuk PDF; ukuran, kamera, dan putarannya dikembalikan
+      const { clientWidth: a, clientHeight: b } = wadah, r = mesin.getPixelRatio(), pos = kamera.position.clone(), arah = kendali.target.clone(), aspek = kamera.aspect, kunci = pasKe, jari = pas.r; tengokan++; akar.rotation.set(0, 0, 0);
+      mesin.setPixelRatio(1); mesin.setSize(w, t, false); kamera.aspect = w / t; kamera.clearViewOffset(); kamera.updateProjectionMatrix(); pas(true); mesin.render(layar, kamera); const url = mesin.domElement.toDataURL();
+      mesin.setPixelRatio(r); if (a && b) mesin.setSize(a, b); kamera.aspect = aspek; atasLayar(); kamera.updateProjectionMatrix(); kamera.position.copy(pos); kendali.target.copy(arah); pasKe = kunci; pas.r = jari; kendali.update(); minta(); return url;
+    },
     sisi(belakang) { data.belakang = belakang; pas(true); minta(); },
     hadap() { const j = kamera.position.distanceTo(kendali.target); kamera.position.copy(kendali.target).add(V3(0, 0, j)); kendali.update(); minta(); }, // kembali ke depan tusukan aktif
     geser(x) { if (x === geserX) return; geserX = x; atasLayar(); minta(); },

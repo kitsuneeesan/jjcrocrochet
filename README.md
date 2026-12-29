@@ -48,11 +48,12 @@
 - **Pick, set up, crochet.** Choose a picture, set the size, colours and yarn, then follow one round at a time.
 - **Plain sentences.** "1 single crochet, then 2 in one stitch. Repeat 6 times", with the short notation right below.
 - **Tap a term** such as sc, puff or magic ring to see what it means. Most come with an animation.
+- **Save as PDF** from any project: the 3D picture, sizes, yarn, chart and every round with a box to tick, ready to print.
 - **Your place is kept.** Tick off each round and carry on later; parts made twice are counted twice.
 
 #### Templates
 - **Tumbler case** with a name, a mosaic motif or left plain.
-- **Net bottle holder** with a strap, for T-shirt yarn: set the bottle size, how open the net is and the strap length.
+- **Net bottle holder** with a strap, for T-shirt yarn: set the bottle size, how open the net is and the strap length. Close some of the holes to make a pattern: five ready ones, or tap your own.
 - **Strawberry keychain, crocodile and bear,** with seeds, puff stitches, legs and eyes shown where they go.
 - **Granny square cardigan** in five parts, sleeves included. Pick a motif for each square and size S, M or L; the joining, edging and buttons are steps of their own.
 - **Beanie** that closes with six points, shown both open and sewn up.
@@ -103,6 +104,12 @@
 <br/>
 <br/>
 
+<img src="docs/cardigan.png" alt="jjcrocrochet: the granny square cardigan in 3D, with its size and the motif of each square" width="100%" /><br/>
+<sub>Granny square cardigan · Pick a motif for each square</sub>
+
+<br/>
+<br/>
+
 <img src="docs/mosaic.png" alt="Drawing a mosaic motif, with the tumbler case in 3D beside it" width="100%" /><br/>
 <sub>Draw your own mosaic motif</sub>
 
@@ -141,7 +148,7 @@ Works in the browser on a phone or a computer. Nothing to install, no account.
    | Lembaran | Back and forth | Size, squares left out, colours, hearts, mosaic or your own motif |
    | Kardigan | Squares in the round, 5 parts, then sewn | Size S, M or L, a motif for each square, colours |
    | Case tumbler | In the round | Size, colours, name and font, or a mosaic motif |
-   | Jaring tumbler | In the round | Bottle size, net openings, strap length, colour |
+   | Jaring tumbler | In the round | Bottle size, net openings, a pattern of closed holes, strap length, colour |
    | Keychain stroberi | In the round, 2 parts | Height, colours |
    | Buaya | In the round | Colour; the size follows the yarn |
    | Kupluk | Back and forth, then sewn | Head size, height, colours, hearts or your own motif |
@@ -149,7 +156,7 @@ Works in the browser on a phone or a computer. Nothing to install, no account.
    | Dasi | Back and forth | Size, colours, stripes, mosaic or your own motif |
 
 2. **Atur** (set up): change the size, colours and yarn thickness. The preview follows along.
-3. **Rajut** (crochet): do what the round says, then press **Selesai, lanjut**. **Lihat animasinya** plays the round stitch by stitch.
+3. **Rajut** (crochet): do what the round says, then press **Selesai, lanjut**. **Lihat animasinya** plays the round stitch by stitch. **Simpan PDF**, under the list of rounds, opens the print window; pick "Save as PDF" there.
 
 Optional extras:
 
@@ -175,7 +182,7 @@ python3 -m http.server 8461    # then open http://localhost:8461
 node --test
 ```
 
-All pattern maths is in `pola.js`, which never touches the page. `kardigan.js` works out the granny squares and how the cardigan goes together. `lembar.js` works out the beanie and sheets with parts left out, and `motif.js` keeps the saved motifs. `resep.js` holds the crocodile, written round by round; `jaring.js` the net and the strawberry's leaves; `mozaik.js` the mosaic motifs and their instructions.
+All pattern maths is in `pola.js`, which never touches the page. `kardigan.js` works out the granny squares and how the cardigan goes together. `lembar.js` works out the beanie and sheets with parts left out, and `motif.js` keeps the saved motifs. `resep.js` holds the crocodile, written round by round; `jaring.js` the net, its patterns and the strawberry's leaves; `cetak.js` the PDF page; `mozaik.js` the mosaic motifs and their instructions.
 The templates are in `contoh.js`, with their card pictures in `gambar/`. `tiga.js` draws the 3D preview, `gerak.js` the close-up of the hook, `huruf.js` turns fonts into stitches, and `app.js` is the page itself and its storage.
 
 ---
@@ -187,7 +194,7 @@ The templates are in `contoh.js`, with their card pictures in `gambar/`. `tiga.j
 </div>
 
 - **Make a swatch first.** Yarn, hook and tension differ from person to person, and the yarn presets are only averages.
-- **Some patterns are untested in yarn.** The beanie, the net's base, the strawberry's leaves and the crocodile's tail were designed for this app. The cardigan follows the stitch counts of an existing pattern in size S; sizes M and L and the yarn amounts are worked out from it. In the crocodile, rounds that differ from the original handwritten pattern are marked with `*`.
+- **Some patterns are untested in yarn.** The beanie, the net's base and its patterns, the strawberry's leaves and the crocodile's tail were designed for this app. The cardigan follows the stitch counts of an existing pattern in size S; sizes M and L and the yarn amounts are worked out from it. In the crocodile, rounds that differ from the original handwritten pattern are marked with `*`.
 - **The puff stitch varies.** The app shows a common version; use your own if you make it differently.
 - **Privacy:** there is no server and no account. Projects are saved in this browser only, and photos are processed on the device, never uploaded. The page loads its fonts from Google Fonts.
 - **Three.js** is included under the [MIT license](vendor/LICENSE-three.txt).

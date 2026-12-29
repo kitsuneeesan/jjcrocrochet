@@ -4,6 +4,8 @@ import { GERAK, buatGerak, potongan, lama, gambarPada } from './gerak.js';
 import * as M from './mozaik.js';
 import * as L from './lembar.js';
 import * as G from './kardigan.js';
+import { CORAK, muatCorak, polaJaring, ukuranJaring } from './jaring.js';
+import { cetak, gambarJala, gambarPetak } from './cetak.js';
 import { buatRak, rapikanRak, gabungRak, sapu } from './motif.js';
 import { FONT, siapkanFont, teksKeKotak } from './huruf.js';
 
@@ -142,13 +144,36 @@ const pilihFont = (data, aktif) => Object.entries(FONT).map(([k, v]) => `<button
 
 function tampilPanel() {
   $('panel').innerHTML = layar === 'rajut' ? (S.lengkap ? panelRajutLengkap() : panelRajut()) : !S.lengkap ? panelMudah() : kardigan(item) ? nama() + panelKardigan() + `<h3>Warna</h3>${warna2()}<div id="info" class="catatan" style="margin-top:20px"></div>` + sampel() + aksi() : ['tetap', 'jaring', 'daun'].includes(item.tipe) ? panelTetap() : item.jenis === 'bentuk' ? panelBentuk() : panelGambar();
-  tampilInfo(); if ($('siluet')) lukisSiluet();
+  siapJala(); tampilInfo(); if ($('siluet')) lukisSiluet();
   if ($('tulis')) contohHuruf(); if ($('tulis') || $('mt')) siapkanFont().catch(() => {});
 }
 const BENANG = { tipis: ['Tipis', 'hakpen 2 mm', 30, 33], sedang: ['Sedang', 'hakpen 3 mm', 24, 26], tebal: ['Tebal', 'hakpen 5 mm', 16, 18], kaos: ['Kaos', 'hakpen 9 mm', 8, 9] };
 const LUBANG = { 1: 'Rapat', 2: 'Sedang', 3: 'Renggang' }, UKURAN = ['Kecil', 'Sedang', 'Besar'];
 const tekan = (data, pilihan, aktif) => Object.entries(pilihan).map(([k, v]) => `<button type="button" data-${data}="${k}" aria-pressed="${k === String(aktif)}">${v}</button>`).join('');
-const panelJaring = i => `<h3>Lubang jaring</h3><div class="tiga" role="group" aria-label="Lubang jaring">${tekan('lubang', LUBANG, i.lubang)}</div><div class="grid" style="margin-top:16px">${f('Panjang tali (cm)', 'tali', i.tali, 'min="0" max="150" step="1"', '0 = tanpa tali')}</div>`;
+const panelJaring = i => `<h3>Lubang jaring</h3><div class="tiga" role="group" aria-label="Lubang jaring">${tekan('lubang', LUBANG, i.lubang)}</div><div class="grid" style="margin-top:16px">${f('Panjang tali (cm)', 'tali', i.tali, 'min="0" max="150" step="1"', '0 = tanpa tali')}</div>${panelCorak(i)}`;
+// Pola jaring: tiap kotak satu lubang, dilihat dari depan. Putaran genap digambar geser setengah kotak, seperti jaringnya.
+let jalaGeser = false;
+const polaKini = i => { const { m, J } = ukuranJaring(i, P); return polaJaring(i, m, J); };
+function panelCorak(i) {
+  const { m, J } = ukuranJaring(i, P), k = i.corak, hex = i.warna[0].hex, pilihan = Object.keys(CORAK).filter(x => muatCorak(x, m, J)), besar = m * J > 2500;
+  return `<h3>Pola</h3><div class="pilihan" role="group" aria-label="Pola jaring">${pilihan.map(x => `<button type="button" class="pilihmotif" data-corak="${x}" aria-pressed="${x === k}"><img class="motif halus" alt="" src="${gambarJala(polaJaring({ corak: x }, Math.min(m, 9), Math.min(J, 8)), hex, 0)}">${CORAK[x]}</button>`).join('')}<button type="button" data-corak="sendiri" aria-pressed="${k === 'sendiri'}">Bikin sendiri</button></div>
+  ${k !== 'sendiri' ? '' : `<div class="catatan"><p class="kecil">${besar ? `Jaringnya ${m} lubang keliling dan ${J} ke atas, terlalu banyak untuk digambar di sini. Pilih lubang yang lebih renggang atau benang yang lebih tebal.` : `Ketuk lubang yang mau ditutup, ketuk lagi untuk membuka. Jaringnya ${m} lubang keliling dan ${J} ke atas. Mau lebih detail? Rapatkan lubangnya atau pakai benang yang lebih tipis.`}</p>${besar ? '' : `<div class="tombol" id="jala-alat" role="group" aria-label="Alat" hidden><button data-jg="0" aria-pressed="${!jalaGeser}">Gambar</button><button data-jg="1" aria-pressed="${jalaGeser}">Geser</button></div><div class="wadahjala"><div id="jala" class="jala" role="group" aria-label="Lubang jaring" style="--k:${m};--w:${hex}">${kotakJala(i)}</div></div>`}<div class="tombol" style="margin-top:12px"><button data-a="kosongjala">Kosongkan</button></div></div>`}`;
+}
+const labelJala = (r, v, isi) => `Putaran jaring ${r + 1}, lubang ${v + 1}, ${isi ? 'tertutup' : 'terbuka'}`;
+function kotakJala(i) {
+  const { w, h, sel } = polaKini(i); let s = '';
+  for (let r = h - 1; r >= 0; r--) { s += `<div class="${r % 2 ? 'ganjil' : ''}">`; for (let v = 0; v < w; v++) { const isi = sel[(h - 1 - r) * w + v] === '1'; s += `<button type="button" data-jl="${r},${v}" aria-pressed="${isi}" aria-label="${labelJala(r, v, isi)}"></button>`; } s += '</div>'; }
+  return s;
+}
+function siapJala() { const j = $('jala')?.parentElement; if (!j) return; const muat = j.scrollWidth <= j.clientWidth + 1 && j.scrollHeight <= j.clientHeight + 1; if (muat) jalaGeser = false; $('jala-alat').hidden = muat; $('jala').style.touchAction = jalaGeser ? 'auto' : 'none'; }
+let sapuJala = null, ujungJala = null;
+function ketukJala(r, v) {
+  const u = polaKini(item), q = (u.h - 1 - r) * u.w + v; if (!(r >= 0 && v >= 0 && r < u.h && v < u.w)) return; sapuJala ??= u.sel[q] === '1' ? '0' : '1'; if (u.sel[q] === sapuJala) return;
+  item.pola = { ...u, sel: u.sel.slice(0, q) + sapuJala + u.sel.slice(q + 1) }; const b = $('jala').querySelector(`[data-jl="${r},${v}"]`), isi = sapuJala === '1'; b.setAttribute('aria-pressed', isi); b.setAttribute('aria-label', labelJala(r, v, isi)); berubah();
+}
+$('panel').addEventListener('pointerdown', e => { const u = e.target.dataset?.jl; if (!u || e.button || jalaGeser) return; e.preventDefault(); catat(); sapuJala = null; $('jala').setPointerCapture(e.pointerId); ujungJala = u.split(',').map(Number); ketukJala(...ujungJala); });
+$('panel').addEventListener('pointermove', e => { if (sapuJala === null) return; const k = $('jala').getBoundingClientRect(), { w, h } = polaKini(item), s = k.width / (w + .5), r = h - 1 - Math.floor((e.clientY - k.top) / k.height * h), ke = [r, Math.floor((e.clientX - k.left) / s - (r % 2 ? .5 : 0))]; sapu(ujungJala, ke, ketukJala); ujungJala = ke; });
+for (const t of ['pointerup', 'pointercancel']) $('panel').addEventListener(t, () => { sapuJala = null; });
 const warna2 = () => `<div class="warna2">${K.kelompokWarna(P).map((w, k) => `<label><input type="color" id="mw${k}" data-mw="${k}" value="${w.hex}">${esc(w.nama)}</label>`).join('')}</div>`;
 function panelMudah() {
   const ukur = P.item.filter(i => i.jenis === 'bentuk' && i.tipe !== 'tetap'), i = item, c = i.jenis === 'bentuk' && chartUntuk(i), a = 'min="1" max="60" step=".5"';
@@ -399,6 +424,11 @@ $('panel').addEventListener('click', e => {
   if (d.a === 'tambah') return pilihBagian();
   if (d.ubin) { catat(); ubinBuka = false; Object.assign(ubinKini(item), M.UBIN[d.ubin][1]); if (item.jenis === 'gambar') K.ukuranDasar(item, item.w, item.h, gambarMotif); return berubah({ panel: true }); }
   if (d.tinta) { tinta = +d.tinta; return tampilPanel(); }
+  if (d.corak) { if (d.corak === item.corak) return; catat(); if (d.corak === 'sendiri' && (item.corak !== 'polos' || !item.pola)) item.pola = polaKini(item); item.corak = d.corak; return berubah({ panel: true }); }
+  if (d.jl) { if (!e.detail && !jalaGeser) { catat(); sapuJala = null; ketukJala(...d.jl.split(',').map(Number)); sapuJala = null; } return; } // lewat keyboard
+  if (d.jg) { jalaGeser = d.jg === '1'; for (const x of $('jala-alat').children) x.setAttribute('aria-pressed', x === b); return siapJala(); }
+  if (d.a === 'kosongjala') { catat(); const u = polaKini(item); item.pola = { ...u, sel: '0'.repeat(u.sel.length) }; return berubah({ panel: true }); }
+  if (d.a === 'pdf') return simpanPdf();
   if (d.lubang) { catat(); item.lubang = +d.lubang; return berubah({ panel: true }); }
   if (d.a === 'ubin') { ubinBuka = !ubinBuka; return tampilPanel(); }
   if (d.a === 'tinta') { catat(); item.pal.push('#1fa7a0'); tinta = item.pal.length - 1; return berubah({ panel: true }); }
@@ -449,7 +479,8 @@ function barisPola() {
   });
 }
 const SINGKATAN = { 'dc turun': 'turun', dc: 'dc', BLO: 'blo', sc: 'sc', inc: 'inc', dec: 'dec', puff: 'puff', hdc: 'hdc', ch: 'ch', 'magic ring': 'mr', 'sl st': 'slst', tr: 'tr', dc2tog: 'dc2', dc3tog: 'dc3' };
-const istilah = t => esc(t).replace(/\b(dc turun|magic ring|sl st|dc2tog|dc3tog|tr|sc|inc|dec|puff|hdc|dc|ch|BLO)\b/g, m => `<button class="ist" data-ist="${SINGKATAN[m]}">${m}</button>`);
+const ISTILAH_POLA = /\b(dc turun|magic ring|sl st|dc2tog|dc3tog|tr|sc|inc|dec|puff|hdc|dc|ch|BLO)\b/g;
+const istilah = t => esc(t).replace(ISTILAH_POLA, m => `<button class="ist" data-ist="${SINGKATAN[m]}">${m}</button>`);
 const awalan = () => hasil ? (hasil.h.rantai ? `Awal: rantai ${hasil.h.rantai}, sambung jadi lingkaran.` : '') : K.pembuka(item);
 const akhiran = () => hasil ? K.penutup(item, hasil.h) : K.penutupChart(item);
 const tempelan = k => (k.dakron ? '<div class="tempel">Mulai isi dakron sekarang, tambah sedikit demi sedikit.</div>' : '') + (k.catatan ? `<div class="tempel">${istilah(k.catatan)}</div>` : '') + (k.cara ? `<div class="tempel">${k.cara.judul}:<ol>${k.cara.langkah.map(x => `<li>${istilah(x)}</li>`).join('')}</ol></div>` : '') + (k.sesuai ? `<p class="kecil">${esc(K.CATATAN_SESUAI)}</p>` : '');
@@ -468,7 +499,7 @@ function kartuKini(B) {
 const terang = h => parseInt(h.slice(1, 3), 16) * .3 + parseInt(h.slice(3, 5), 16) * .59 + parseInt(h.slice(5, 7), 16) * .11 > 140;
 function daftarPola(B) {
   const n = kini(), H = hasil ? 'R' : 'B';
-  return `<ol id="pola">${B.map((b, i) => `${b.judul ? `<li class="tanda"><b>${esc(b.judul)}</b></li>` : ''}${b.hex && !b.langkah && b.hex !== B[i - 1]?.hex ? `<li class="tanda"><span><i class="titik" style="background:${b.hex}"></i>Benang ${esc(b.warna)}</span></li>` : ''}${b.dakron ? '<li class="tanda">Mulai isi dakron</li>' : ''}${B.at(-1).bagian > 1 && b.bagian !== B[i - 1]?.bagian ? `<li class="tanda">Bagian ${b.bagian} dari ${B.at(-1).bagian}</li>` : ''}<li class="${b.no <= n ? 'sudah' : ''} ${b.no === sorot ? 'pilih' : ''}" id="b-${b.no}"><button class="kotak" data-cek="${b.no}" aria-pressed="${b.no <= n}" aria-label="${b.kepala && !b.langkah ? `${esc(b.kepala)}, ` : ''}${b.label ?? `${H}${b.baris ?? b.no}`}${b.bagian > 1 ? ` bagian ${b.bagian}` : ''} selesai"><i>${b.no <= n ? '✓' : ''}</i></button><button class="isi" data-no="${b.no}"><b>${b.label ?? `${H}${b.baris ?? b.no}`}${b.ket ? ` ${b.ket}` : ''}</b>${b.langkah ? `${esc(b.ke)}: ` : ''}${esc(b.isi)}${b.langkah ? '' : ` [${b.n}]`}${b.sesuai ? ' *' : ''}</button></li>`).join('')}</ol><p>${esc(akhiran())}</p>${B.some(b => b.sesuai) ? `<p class="kecil">${esc(K.CATATAN_SESUAI)}</p>` : ''}<div class="tombol"><button data-a="salin">Salin pola ini</button>${daftarRajut().length > 1 ? '<button data-a="salinsemua">Salin semua bagian</button>' : ''}<button data-a="ulang" ${progres() ? '' : 'disabled'}>Ulang dari awal</button></div>`;
+  return `<ol id="pola">${B.map((b, i) => `${b.judul ? `<li class="tanda"><b>${esc(b.judul)}</b></li>` : ''}${b.hex && !b.langkah && b.hex !== B[i - 1]?.hex ? `<li class="tanda"><span><i class="titik" style="background:${b.hex}"></i>Benang ${esc(b.warna)}</span></li>` : ''}${b.dakron ? '<li class="tanda">Mulai isi dakron</li>' : ''}${B.at(-1).bagian > 1 && b.bagian !== B[i - 1]?.bagian ? `<li class="tanda">Bagian ${b.bagian} dari ${B.at(-1).bagian}</li>` : ''}<li class="${b.no <= n ? 'sudah' : ''} ${b.no === sorot ? 'pilih' : ''}" id="b-${b.no}"><button class="kotak" data-cek="${b.no}" aria-pressed="${b.no <= n}" aria-label="${b.kepala && !b.langkah ? `${esc(b.kepala)}, ` : ''}${b.label ?? `${H}${b.baris ?? b.no}`}${b.bagian > 1 ? ` bagian ${b.bagian}` : ''} selesai"><i>${b.no <= n ? '✓' : ''}</i></button><button class="isi" data-no="${b.no}"><b>${b.label ?? `${H}${b.baris ?? b.no}`}${b.ket ? ` ${b.ket}` : ''}</b>${b.langkah ? `${esc(b.ke)}: ` : ''}${esc(b.isi)}${b.langkah ? '' : ` [${b.n}]`}${b.sesuai ? ' *' : ''}</button></li>`).join('')}</ol><p>${esc(akhiran())}</p>${B.some(b => b.sesuai) ? `<p class="kecil">${esc(K.CATATAN_SESUAI)}</p>` : ''}<div class="tombol"><button data-a="salin">Salin pola ini</button><button data-a="pdf">Simpan PDF</button>${daftarRajut().length > 1 ? '<button data-a="salinsemua">Salin semua bagian</button>' : ''}<button data-a="ulang" ${progres() ? '' : 'disabled'}>Ulang dari awal</button></div>`;
 }
 let daftarBuka = false;
 function panelRajut() { const B = barisPola(); return `${kartuKini(B)}<details id="d-semua" style="margin-top:26px" ${daftarBuka ? 'open' : ''}><summary>Lihat semua ${item.tipe === 'rakit' ? 'langkah' : hasil ? 'putaran' : 'baris'}</summary>${daftarPola(B)}</details>`; }
@@ -480,6 +511,35 @@ function pilihPutaran(no) { sorot = no; hentiMain(); tampilPanel(); if (hasil ||
 async function salin(t) {
   try { await navigator.clipboard.writeText(t); pesan('Tersalin.'); }
   catch { dialog(`<h2>Salin manual</h2><p>Browser menolak menyalin otomatis. Pilih semua teks ini lalu salin.</p><textarea id="teks" rows="12" readonly>${esc(t)}</textarea><div class="tombol" style="margin-top:14px"><button data-tutup class="utama">Tutup</button></div>`); $('teks').select(); }
+}
+
+// ---------- PDF: lewat menu cetak bawaan ----------
+function simpanPdf() {
+  if (typeof print !== 'function') return pesan('Browser ini tidak punya menu cetak. Buka webnya di Chrome atau Safari.');
+  hentiMain(); const semula = [item, hasil], daftar = daftarRajut(), pakai = new Set(), bentuk = P.item.filter(i => i.jenis === 'bentuk');
+  const rasio = P.tus / P.bar, chart = c => { const s = L.selJadi(c), k = L.adaKosong(c) && c.kosong; return gambarPetak(c.w, c.h, (i, j) => k && k[j * c.w + i] === '1' ? null : c.pal[parseInt(s[j * c.w + i], 36)], { rasio, kidal: S.kidal }); };
+  const bagian = daftar.map(i => {
+    item = i; hitung(); const B = barisPola(), h = hasil?.h, c = chartUntuk(i), gambar = [];
+    if (!h) gambar.push([chart(i), `${i.w} tusukan × ${i.h} baris. Baris 1 di bawah.`]);
+    if (h?.pola) gambar.push([gambarJala(h.pola, i.warna[0].hex, h.kulit + 1), 'Kotak berwarna: lubang ditutup. Dilihat dari depan, angkanya nomor putaran.']);
+    if (h && c && i.hias !== 'mozaik' && i.hias !== 'polos' && /[^0]/.test(c.sel)) gambar.push([chart(c), 'Motif, dilihat dari depan.']);
+    if (h && i.hias === 'mozaik') { const W = palUbin(i), u = i.mozaik; gambar.push([gambarPetak(u.w, u.h, (x, j) => W[M.warnaUbin(u, u.h - 1 - j, x)], { angka: false }), 'Motif mozaik, diulang sampai keliling.']); }
+    const baris = B.map((b, n) => { const teks = [b.catatan, b.sesuai && K.CATATAN_SESUAI, b.dakron && 'Mulai isi dakron.', b.cara && b.no === b.cara.no[0] && `${b.cara.judul}: ${b.cara.langkah.join('. ')}.`].filter(Boolean).join(' '); return { kepala: b.judul ?? (B.at(-1).bagian > 1 && b.bagian !== B[n - 1]?.bagian ? `Bagian ${b.bagian} dari ${B.at(-1).bagian}` : ''), warna: b.hex && !b.langkah && (b.judul || b.hex !== B[n - 1]?.hex) ? b.warna : '', hex: b.hex, no: b.label ?? `${h ? 'R' : 'B'}${b.baris ?? b.no}${b.ket ? ` ${b.ket}` : ''}`, isi: b.langkah ? `${b.ke}: ${b.kalimat}` : b.isi, n: b.langkah ? 0 : b.n, catatan: teks }; });
+    const awal = awalan(), akhir = [akhiran(), h?.arti && !h.peta ? h.arti : ''].filter(Boolean).join(' ');
+    for (const t of [awal, akhir, ...baris.flatMap(b => [b.isi, b.catatan])]) for (const [m] of (t ?? '').matchAll(ISTILAH_POLA)) pakai.add(SINGKATAN[m]);
+    return { nama: `${i.nama}${i.n > 1 ? ' (buat 2)' : ''}`, gambar, awal, baris, akhir };
+  });
+  const benang = Object.values(BENANG).find(b => b[2] === P.tus && b[3] === P.bar), K0 = P.item.find(kardigan); item = K0 ?? semula[0]; hitung();
+  const ukuran = daftar.map(i => { const h = i.jenis === 'bentuk' && hitungBagian(i).h.jadi; return `${daftar.length > 1 ? `${esc(i.nama)}: ` : ''}${h ? `${ang(h.w)} × ${ang(h.h)} cm` : `${ang(i.w * 10 / P.tus)} × ${ang(i.h * 10 / P.bar)} cm`}`; }).join(daftar.length > 1 ? '<br>' : '');
+  const pal = K.namaWarna([...new Set(daftar.flatMap(i => i.jenis === 'bentuk' ? K.warnaBentuk(hitungBagian(i).h) : i.pal.filter((_, k) => L.selJadi(i).includes(k.toString(36)))))]);
+  const info = K0 ? infoKardigan() : `<p><b>Ukuran jadi</b><br>${ukuran}</p><p><b>Benang</b><br>${benang ? `${benang[0]}, ${benang[1]}. ` : ''}${ang(P.tus)} tusukan × ${ang(P.bar)} baris per 10 cm.</p><p><b>Warna</b><br>${[...pal].map(([h, n]) => `<span class="benang"><i class="titik" style="background:${h}"></i>${esc(n)}</span>`).join(' ')}</p>`;
+  let foto = []; try {
+    if (tiga && bentuk.length) { tiga.set({ proyek: P.id + 'pdf', bagian: bentuk.map(hitungBagian), fokus: bentuk[0].id, semua: true, sorot: null, maju: null, kidal: S.kidal }); foto = [tiga.foto()]; if (K0) { tiga.sisi(true); foto.push(tiga.foto()); } }
+    else if (tiga && bisa3d(daftar[0])) { const c = daftar[0]; tiga.set({ proyek: P.id + 'pdf', bagian: [lembaran(c, kupluk(c) ? 'kupluk' : 'datar')], fokus: c.id, semua: false, sorot: null, maju: null, kidal: S.kidal }); foto = [tiga.foto()]; }
+  } catch (e) { console.error(e); }
+  [item, hasil] = semula; tampilPanggung();
+  const arti = [...pakai].map(k => [Object.keys(SINGKATAN).find(s => SINGKATAN[s] === k), ISTILAH[k]]);
+  return cetak({ nama: P.nama, foto, info, bagian, arti }, esc);
 }
 
 // ---------- Panggung ----------
