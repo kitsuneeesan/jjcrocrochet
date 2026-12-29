@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jjcrocrochet</title>
+<meta name="description" content="Pilih mau bikin apa, atur ukuran dan warnanya, lalu rajut putaran demi putaran dengan preview 3D.">
+<meta name="theme-color" content="#ffd800">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Crect x='3' y='3' width='26' height='26' fill='%23ff5fa8'/%3E%3Cpath d='M8 8l8 15 8-15' fill='none' stroke='%23000' stroke-width='6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<header id="atas">
+  <button id="ke-awal" class="merek" aria-label="jjcrocrochet, ke halaman awal">jjcrocrochet</button>
+  <nav id="tangga" aria-label="Langkah"><button data-l="awal">1 Pilih</button><button data-l="atur">2 Atur</button><button data-l="rajut">3 Rajut</button></nav>
+  <div class="kanan"><button id="urung">Urungkan</button><button id="ulangi">Ulangi</button><button id="lengkap">Mode lengkap</button><button id="menu">Menu</button></div>
+</header>
+<section id="awal" hidden></section>
+<div id="kerja" hidden>
+  <nav id="bagian" aria-label="Bagian"></nav>
+  <main>
+    <section class="panggung" aria-label="Preview"><div class="lekat">
+      <div id="tiga"><p id="gagal3d" hidden>Preview 3D tidak bisa jalan di perangkat ini. Polanya tetap lengkap.</p>
+        <div id="cara" hidden><div class="judul"><b id="cara-j"></b><button data-m="cara" aria-label="Tutup cara menusuk">×</button></div><svg id="cara-g" viewBox="0 0 400 340" role="img" aria-label="Cara menusuk"></svg><p id="cara-t"></p></div>
+      </div>
+      <div id="kanvas" hidden>
+        <div id="alat" role="toolbar" aria-label="Alat gambar"></div>
+        <div id="palet"></div>
+        <div id="gulung"><canvas id="chart" aria-label="Chart kotak-kotak. Versi teksnya ada di langkah Rajut."></canvas></div>
+      </div>
+      <div id="pemutar"></div>
+    </div></section>
+    <section class="panel" id="panel"></section>
+  </main>
+</div>
+<footer>Pola tersimpan di browser perangkat ini saja. Sebelum ganti HP, buat kode cadangan di Menu.</footer>
+<dialog id="dialog"></dialog>
+<dialog id="dekat" aria-labelledby="jd">
+  <h2 id="jd"></h2><p id="arti"></p>
+  <div id="peraga"><span class="sisi">Belakang rajutan</span><svg id="gerak" viewBox="0 0 400 340" role="img" aria-label="Animasi gerakan hakpen"></svg><span class="sisi">Depan, sisi kamu</span>
+    <div class="tombol"><button id="g-main" class="utama">Putar</button><button id="g-mundur">Mundur</button><button id="g-maju">Maju</button></div></div>
+  <ol id="langkah"></ol>
+  <div id="jenis" class="pilihan" role="group" aria-label="Tusukan lain"></div>
+  <button data-tutup>Tutup</button>
+</dialog>
+<div id="pesan" role="status" aria-live="polite"></div>
+<noscript>Halaman ini butuh JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
