@@ -5,7 +5,7 @@ import * as M from './mozaik.js';
 import * as L from './lembar.js';
 import * as G from './kardigan.js';
 import { CORAK, muatCorak, polaJaring, ukuranJaring } from './jaring.js';
-import { cetak, gambarJala, gambarPetak } from './cetak.js';
+import { cetak, gambarJala, gambarPetak, gambarDiagram, gambarSimbol, gambarSusunan, gelapkan, pangkas, siapkanHuruf } from './cetak.js';
 import { buatRak, rapikanRak, gabungRak, sapu } from './motif.js';
 import { FONT, siapkanFont, teksKeKotak } from './huruf.js';
 
@@ -253,9 +253,9 @@ function gantiDasar(d) {
 const kardigan = i => i?.tipe === 'granny' || i?.tipe === 'rakit';
 let kotakPilih = null, belakang = false; // kotak yang motifnya sedang dipilih: [id bagian, nomor kotak]
 const gambarKotak = {};
-function gambarMotifKotak(m, warna, leher = null, besar = 0, kecil = false) { // gambar kecil satu kotak, dari hitungan tusukan yang sama dengan polanya
-  const hex = warna.map(w => w.hex), T = Math.max(G.MOTIF_KOTAK[m].mulai, G.kelompokSisi(besar, kecil)), kunci = [m, leher, T, ...hex].join(); if (gambarKotak[kunci]) return gambarKotak[kunci];
-  const U = 128, c = Object.assign(document.createElement('canvas'), { width: U, height: U }), x = c.getContext('2d'), B = G.susunKotak(m, T, U, { leher }); x.translate(U / 2, U / 2); x.scale(1, -1); x.lineCap = 'round';
+function gambarMotifKotak(m, warna, leher = null, besar = 0, kecil = false, U = 128) { // gambar kecil satu kotak, dari hitungan tusukan yang sama dengan polanya
+  const hex = warna.map(w => w.hex), T = Math.max(G.MOTIF_KOTAK[m].mulai, G.kelompokSisi(besar, kecil)), kunci = [m, leher, T, U, ...hex].join(); if (gambarKotak[kunci]) return gambarKotak[kunci];
+  const c = Object.assign(document.createElement('canvas'), { width: U, height: U }), x = c.getContext('2d'), B = G.susunKotak(m, T, U, { leher }); x.translate(U / 2, U / 2); x.scale(1, -1); x.lineCap = 'round';
   for (const b of B) if (b.luar) { x.fillStyle = hex[b.w]; x.beginPath(); b.luar.forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](...q)); [...b.dalam].reverse().forEach(q => x.lineTo(...q)); x.fill(); }
   for (const b of B) for (const t of b.isi) if (t.op !== 'ch') { for (const [w, l] of [['#0004', t.lb * .72], [hex[t.w], t.lb * .5]]) { x.strokeStyle = w; x.lineWidth = l; x.beginPath(); x.moveTo(...t.b); x.lineTo(...t.a); x.stroke(); } }
   return gambarKotak[kunci] = c.toDataURL();
@@ -514,32 +514,77 @@ async function salin(t) {
 }
 
 // ---------- PDF: lewat menu cetak bawaan ----------
-function simpanPdf() {
+let menyiapkan = false;
+async function simpanPdf() {
   if (typeof print !== 'function') return pesan('Browser ini tidak punya menu cetak. Buka webnya di Chrome atau Safari.');
-  hentiMain(); const semula = [item, hasil], daftar = daftarRajut(), pakai = new Set(), bentuk = P.item.filter(i => i.jenis === 'bentuk');
-  const rasio = P.tus / P.bar, chart = c => { const s = L.selJadi(c), k = L.adaKosong(c) && c.kosong; return gambarPetak(c.w, c.h, (i, j) => k && k[j * c.w + i] === '1' ? null : c.pal[parseInt(s[j * c.w + i], 36)], { rasio, kidal: S.kidal }); };
-  const bagian = daftar.map(i => {
-    item = i; hitung(); const B = barisPola(), h = hasil?.h, c = chartUntuk(i), gambar = [];
-    if (!h) gambar.push([chart(i), `${i.w} tusukan × ${i.h} baris. Baris 1 di bawah.`]);
-    if (h?.pola) gambar.push([gambarJala(h.pola, i.warna[0].hex, h.kulit + 1), 'Kotak berwarna: lubang ditutup. Dilihat dari depan, angkanya nomor putaran.']);
-    if (h && c && i.hias !== 'mozaik' && i.hias !== 'polos' && /[^0]/.test(c.sel)) gambar.push([chart(c), 'Motif, dilihat dari depan.']);
-    if (h && i.hias === 'mozaik') { const W = palUbin(i), u = i.mozaik; gambar.push([gambarPetak(u.w, u.h, (x, j) => W[M.warnaUbin(u, u.h - 1 - j, x)], { angka: false }), 'Motif mozaik, diulang sampai keliling.']); }
-    const baris = B.map((b, n) => { const teks = [b.catatan, b.sesuai && K.CATATAN_SESUAI, b.dakron && 'Mulai isi dakron.', b.cara && b.no === b.cara.no[0] && `${b.cara.judul}: ${b.cara.langkah.join('. ')}.`].filter(Boolean).join(' '); return { kepala: b.judul ?? (B.at(-1).bagian > 1 && b.bagian !== B[n - 1]?.bagian ? `Bagian ${b.bagian} dari ${B.at(-1).bagian}` : ''), warna: b.hex && !b.langkah && (b.judul || b.hex !== B[n - 1]?.hex) ? b.warna : '', hex: b.hex, no: b.label ?? `${h ? 'R' : 'B'}${b.baris ?? b.no}${b.ket ? ` ${b.ket}` : ''}`, isi: b.langkah ? `${b.ke}: ${b.kalimat}` : b.isi, n: b.langkah ? 0 : b.n, catatan: teks }; });
-    const awal = awalan(), akhir = [akhiran(), h?.arti && !h.peta ? h.arti : ''].filter(Boolean).join(' ');
-    for (const t of [awal, akhir, ...baris.flatMap(b => [b.isi, b.catatan])]) for (const [m] of (t ?? '').matchAll(ISTILAH_POLA)) pakai.add(SINGKATAN[m]);
-    return { nama: `${i.nama}${i.n > 1 ? ' (buat 2)' : ''}`, gambar, awal, baris, akhir };
-  });
-  const benang = Object.values(BENANG).find(b => b[2] === P.tus && b[3] === P.bar), K0 = P.item.find(kardigan); item = K0 ?? semula[0]; hitung();
-  const ukuran = daftar.map(i => { const h = i.jenis === 'bentuk' && hitungBagian(i).h.jadi; return `${daftar.length > 1 ? `${esc(i.nama)}: ` : ''}${h ? `${ang(h.w)} × ${ang(h.h)} cm` : `${ang(i.w * 10 / P.tus)} × ${ang(i.h * 10 / P.bar)} cm`}`; }).join(daftar.length > 1 ? '<br>' : '');
-  const pal = K.namaWarna([...new Set(daftar.flatMap(i => i.jenis === 'bentuk' ? K.warnaBentuk(hitungBagian(i).h) : i.pal.filter((_, k) => L.selJadi(i).includes(k.toString(36)))))]);
-  const info = K0 ? infoKardigan() : `<p><b>Ukuran jadi</b><br>${ukuran}</p><p><b>Benang</b><br>${benang ? `${benang[0]}, ${benang[1]}. ` : ''}${ang(P.tus)} tusukan × ${ang(P.bar)} baris per 10 cm.</p><p><b>Warna</b><br>${[...pal].map(([h, n]) => `<span class="benang"><i class="titik" style="background:${h}"></i>${esc(n)}</span>`).join(' ')}</p>`;
-  let foto = []; try {
-    if (tiga && bentuk.length) { tiga.set({ proyek: P.id + 'pdf', bagian: bentuk.map(hitungBagian), fokus: bentuk[0].id, semua: true, sorot: null, maju: null, kidal: S.kidal }); foto = [tiga.foto()]; if (K0) { tiga.sisi(true); foto.push(tiga.foto()); } }
-    else if (tiga && bisa3d(daftar[0])) { const c = daftar[0]; tiga.set({ proyek: P.id + 'pdf', bagian: [lembaran(c, kupluk(c) ? 'kupluk' : 'datar')], fokus: c.id, semua: false, sorot: null, maju: null, kidal: S.kidal }); foto = [tiga.foto()]; }
+  if (menyiapkan) return; menyiapkan = true;
+  try { await siapkanHuruf(); await cetak(await isiPdf(), esc); } finally { menyiapkan = false; }
+}
+function barisPdf(B, h) { // isi tabel putaran
+  const potong = B.at(-1).bagian > 1, baris = B.map((b, n) => ({ kepala: potong && b.bagian !== B[n - 1]?.bagian ? `Bagian ${b.bagian} dari ${B.at(-1).bagian}` : '', hex: b.langkah ? [] : b.deret ? [...new Set(b.deret.isi.map(x => x.hex))] : b.hex ? [b.hex] : [],
+    no: b.label ?? `${h ? 'R' : 'B'}${b.baris ?? b.no}${b.ket ? ` ${b.ket}` : ''}`, ke: b.langkah && b.ke, isi: b.langkah ? b.kalimat : b.isi, n: b.langkah ? 0 : b.n,
+    catatan: [b.catatan?.replace(G.CATATAN_KOTAK, '').trim(), b.sesuai && K.CATATAN_SESUAI, b.dakron && 'Mulai isi dakron.'].filter(Boolean) })), semua = new Map();
+  // Catatan yang sama di beberapa baris ditulis sekali di atas tabel.
+  baris.forEach((q, n) => q.catatan.forEach(t => semua.set(t, [...(semua.get(t) ?? []), n]))); const umum = potong ? [] : [...semua].filter(([, n]) => n.length > 1); // di lembaran berbagian, catatannya menempel ke barisnya
+  for (const [t] of umum) for (const q of baris) q.catatan = q.catatan.filter(x => x !== t);
+  baris.forEach(q => { q.catatan = q.catatan.join(' '); });
+  const rentang = n => { const o = []; for (const i of n) o.at(-1)?.[1] === i - 1 ? o.at(-1)[1] = i : o.push([i, i]); return o.map(([a, z]) => a === z ? baris[a].no : `${baris[a].no}${z === a + 1 ? ', ' : ' sampai '}${baris[z].no}`).join(', '); };
+  return { baris, umum: umum.map(([t, n]) => [rentang(n), t]) };
+}
+function motifPdf(B) { // kotak kardigan yang sama persis cukup ditulis sekali. B: bagian yang berisi kotak
+  const nomor = new Map(), motif = new Map(), letak = {};
+  for (const i of B) {
+    item = i; hitung(); const baris = barisPola(), judul = [...new Set(baris.map(b => b.kepala))], hex = i.warna.map(w => w.hex); letak[i.letak] = { gambar: [], nomor: [] };
+    i.kotak.forEach((m, j) => {
+      const kecil = i.letak[0] === 'l' && j > 1, leher = j ? null : { kanan: 45, kiri: 135 }[i.letak] ?? null, T = G.kelompokSisi(i.besar, kecil), dasar = [m, T, ...hex].join(), kunci = [dasar, leher].join();
+      if (!nomor.has(dasar)) nomor.set(dasar, { no: nomor.size + 1, bentuk: [] }); const N = nomor.get(dasar);
+      if (!motif.has(kunci)) { N.bentuk.push(kunci); motif.set(kunci, { urut: N.no + N.bentuk.length / 100, no: `${N.no}${' bcd'[N.bentuk.length - 1].trim()}`, nama: G.MOTIF_KOTAK[m].nama, tempat: [], ...barisPdf(baris.filter(b => b.kepala === judul[j]), true), gambar: [{ isi: gambarDiagram(G.susunKotak(m, T, 100, { leher, arah: S.kidal ? -1 : 1 }), hex) }] }); }
+      const M = motif.get(kunci); M.tempat.push(`${i.nama.toLowerCase()} ${G.namaLetak(i.letak, j)}`); letak[i.letak].nomor.push(M.no); letak[i.letak].gambar.push(gambarMotifKotak(m, i.warna, leher, i.besar, kecil, 320));
+    });
+  }
+  return { letak, bagian: [...motif.values()].sort((a, b) => a.urut - b.urut).map(m => ({ ...m, kali: m.tempat.length, ket: `× ${m.tempat.length} (${m.tempat.join(', ')})` })) };
+}
+async function isiPdf() {
+  hentiMain(); const semula = [item, hasil], daftar = daftarRajut(), bentuk = P.item.filter(i => i.jenis === 'bentuk'), kotak = P.item.filter(i => i.tipe === 'granny'), rakit = P.item.find(i => i.tipe === 'rakit');
+  const rasio = P.tus / P.bar, img = u => `<img src="${u}" alt="">`, chart = c => { const s = L.selJadi(c), k = L.adaKosong(c) && c.kosong; return img(gambarPetak(c.w, c.h, (i, j) => k && k[j * c.w + i] === '1' ? null : c.pal[parseInt(s[j * c.w + i], 36)], { rasio, kidal: S.kidal })); };
+  const kardus = kotak.length && motifPdf(kotak);
+  const bagian = [...(kardus ? kardus.bagian : []), ...daftar.filter(i => i.tipe !== 'granny').map(i => {
+    item = i; hitung(); const h = hasil?.h, c = chartUntuk(i), gambar = [];
+    if (!h) gambar.push({ isi: chart(i), ket: `${i.w} tusukan × ${i.h} baris. Baris 1 di bawah.`, lebar: i.w > 30 });
+    if (h?.pola) gambar.push({ isi: img(gambarJala(h.pola, i.warna[0].hex, h.kulit + 1)), ket: 'Kotak berwarna: lubang ditutup. Dilihat dari depan, angkanya nomor putaran.', lebar: h.pola.w > 18 });
+    if (h && c && i.hias !== 'mozaik' && i.hias !== 'polos' && /[^0]/.test(c.sel)) gambar.push({ isi: chart(c), ket: 'Motif, dilihat dari depan.', lebar: c.w > 30 });
+    if (h && i.hias === 'mozaik') { const W = palUbin(i), u = i.mozaik; gambar.push({ isi: img(gambarPetak(u.w, u.h, (x, j) => W[M.warnaUbin(u, u.h - 1 - j, x)], { angka: false })), ket: 'Motif mozaik, diulang sampai keliling.' }); }
+    return { id: i.id, no: daftar.length > 1 && !kotak.length ? `${daftar.indexOf(i) + 1}` : '', nama: daftar.length > 1 && i !== rakit ? i.nama : '', ket: i.n > 1 ? '× 2' : '', kali: i.n, gambar, awal: awalan(), cara: h?.cara, ...barisPdf(barisPola(), h), akhir: [akhiran(), h?.arti && !h.peta ? h.arti : ''].filter(Boolean).join(' ') };
+  })];
+  const pakai = new Set(); for (const b of bagian) for (const t of [b.awal, b.akhir, ...b.cara?.langkah ?? [], ...b.umum.map(u => u[1]), ...b.baris.flatMap(q => [q.isi, q.catatan])]) for (const [m] of (t ?? '').matchAll(ISTILAH_POLA)) pakai.add(SINGKATAN[m]);
+  if (kotak.length) { bagian[0].judul = 'Motif'; const r = bagian.find(b => b.id === rakit?.id); if (r) r.judul = 'Menjahit dan pinggiran'; }
+  else bagian[0].judul = daftar.length > 1 ? 'Bagian' : daftar[0].jenis === 'bentuk' ? 'Putaran' : 'Baris';
+  let foto = []; const semua = b => tiga.set({ proyek: P.id + 'pdf', bagian: b, fokus: b[0].p.id, semua: true, sorot: null, maju: null, kidal: S.kidal });
+  try {
+    if (tiga && bentuk.length) {
+      semua(bentuk.map(hitungBagian)); foto = [[tiga.foto(1400, 1000), '']]; if (kotak.length) { foto[0][1] = 'depan'; tiga.sisi(true); foto.push([tiga.foto(1400, 1000), 'belakang']); }
+      if (!kotak.length && daftar.length > 1) for (const b of bagian) { const i = daftar.find(x => x.id === b.id); if (b.gambar.length || i.jenis !== 'bentuk') continue; tiga.set({ proyek: P.id + 'pdf', bagian: [hitungBagian(i)], fokus: i.id, semua: false, sorot: null, maju: null, kidal: S.kidal }); b.gambar.push({ isi: tiga.foto(700, 700) }); }
+    } else if (tiga && bisa3d(daftar[0])) { const c = daftar[0]; tiga.set({ proyek: P.id + 'pdf', bagian: [lembaran(c, kupluk(c) ? 'kupluk' : 'datar')], fokus: c.id, semua: false, sorot: null, maju: null, kidal: S.kidal }); foto = [[tiga.foto(1400, 1000), '']]; }
   } catch (e) { console.error(e); }
   [item, hasil] = semula; tampilPanggung();
-  const arti = [...pakai].map(k => [Object.keys(SINGKATAN).find(s => SINGKATAN[s] === k), ISTILAH[k]]);
-  return cetak({ nama: P.nama, foto, info, bagian, arti }, esc);
+  for (const f of foto) f[0] = await pangkas(f[0]); for (const b of bagian) for (const g of b.gambar) if (g.isi.startsWith('data:')) { g.isi = img(await pangkas(g.isi)); g.kecil = true; }
+  // Warna utama = yang paling banyak tusukannya.
+  const banyak = new Map(), tambah = (h, n) => banyak.set(h, (banyak.get(h) ?? 0) + n);
+  for (const i of daftar) if (i.jenis === 'bentuk') hitungBagian(i).h.putaran.forEach(q => q.sel ? q.sel.forEach(h => tambah(h, 1)) : tambah(q.hex, q.n)); else [...L.selJadi(i)].forEach(k => tambah(i.pal[parseInt(k, 36)], 1));
+  const aksen = gelapkan([...banyak].sort((a, b) => b[1] - a[1])[0][0]);
+  const arti = [...pakai].map(k => [Object.keys(SINGKATAN).find(s => SINGKATAN[s] === k), ISTILAH[k], ...(kotak.length ? [gambarSimbol(k)] : [])]);
+  if (kotak.length && rakit) {
+    const H = [...kotak, rakit].map(i => hitungBagian(i).h), r = H.at(-1), [sB, sK] = r.sisi, m = G.meterBenang(H), nm = K.namaWarna([...m.keys()]), n = kotak.reduce((s, i) => s + i.kotak.length, 0);
+    return { nama: P.nama, ket: `Pola crochet · ukuran ${G.UKURAN_KARDIGAN[rakit.besar]} · ${n} kotak · 5 kancing`, aksen, foto: [[foto[0]?.[0], 'depan'], [foto[1]?.[0], 'belakang']].filter(f => f[0]), bagian,
+      ukuran: [['Kotak badan dan lengan atas', `${ang(sB)} cm`], ['Kotak lengan bawah', `${ang(sK)} cm`], ['Lingkar dada', `${ang(r.dada, 0)} cm`], ['Panjang', `${ang(r.jadi.h, 0)} cm`], ['Lengan', `${ang(r.lengan, 0)} cm`]],
+      bahan: ['Benang katun tebal sedang (aran), hakpen 5 mm, 5 kancing 22 sampai 25 mm.'], warna: [...m].map(([h, v]) => [h, nm.get(h), `sekitar ${ang(Math.ceil(v / 10) * 10)} m`]),
+      arti: { judul: 'Arti simbol', isi: arti, catatan: [`Coba 1 kotak dulu. Harusnya jadi ${ang(sB)} × ${ang(sB)} cm. Kalau kekecilan pakai hakpen 5,5 mm, kalau kebesaran 4,5 mm.`, G.CATATAN_KOTAK, 'Angka di kanan tabel adalah jumlah tusukan satu putaran, rantai tidak dihitung. Sisakan benang yang panjang di tiap kotak untuk menjahit.'] },
+      susunan: gambarSusunan(kardus.letak, sB, sK, ang) };
+  }
+  const benang = Object.values(BENANG).find(b => b[2] === P.tus && b[3] === P.bar), tebal = benang ? `${benang[0]}, ${benang[1]}` : '', jadi = i => { const h = i.jenis === 'bentuk' && hitungBagian(i).h.jadi; return h ? `${ang(h.w)} × ${ang(h.h)} cm` : `${ang(i.w * 10 / P.tus)} × ${ang(i.h * 10 / P.bar)} cm`; };
+  const pal = K.namaWarna([...new Set(daftar.flatMap(i => i.jenis === 'bentuk' ? K.warnaBentuk(hitungBagian(i).h) : i.pal.filter((_, k) => L.selJadi(i).includes(k.toString(36)))))]);
+  return { nama: P.nama, ket: ['Pola crochet', daftar.length > 1 ? `${daftar.length} bagian` : jadi(daftar[0]), tebal && `benang ${tebal.toLowerCase()}`].filter(Boolean).join(' · '), aksen, foto, bagian, ukuran: daftar.map(i => [daftar.length > 1 ? i.nama : 'Ukuran jadi', jadi(i)]),
+    bahan: [`${tebal ? `Benang ${tebal.toLowerCase()}. ` : ''}${ang(P.tus)} tusukan × ${ang(P.bar)} baris per 10 cm.`], warna: [...pal].map(([h, n]) => [h, n]), arti: { judul: 'Arti singkatan', isi: arti } };
 }
 
 // ---------- Panggung ----------

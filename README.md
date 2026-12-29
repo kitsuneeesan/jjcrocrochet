@@ -48,7 +48,7 @@
 - **Pick, set up, crochet.** Choose a picture, set the size, colours and yarn, then follow one round at a time.
 - **Plain sentences.** "1 single crochet, then 2 in one stitch. Repeat 6 times", with the short notation right below.
 - **Tap a term** such as sc, puff or magic ring to see what it means. Most come with an animation.
-- **Save as PDF** from any project: the 3D picture, sizes, yarn, chart and every round with a box to tick, ready to print.
+- **Save as PDF** from any project, laid out like a printed pattern: the 3D picture, sizes, yarn, charts and every round with a box to tick. The cardigan also gets a stitch-symbol diagram for each square and a layout page.
 - **Your place is kept.** Tick off each round and carry on later; parts made twice are counted twice.
 
 #### Templates
@@ -119,6 +119,12 @@
 <img src="docs/animation.png" alt="Stitch animation of the net bottle holder, with the close-up of the hook" width="100%" /><br/>
 <sub>Stitch animation · Close-up of the hook</sub>
 
+<br/>
+<br/>
+
+<img src="docs/pdf.png" alt="Three pages of the saved PDF: the cardigan with its sizes and yarn, the layout of the squares, and two squares with a stitch-symbol diagram and their rounds" width="100%" /><br/>
+<sub>Saved as PDF · Sizes and yarn · Layout · Stitch-symbol diagrams</sub>
+
 </div>
 
 ---
@@ -182,7 +188,7 @@ python3 -m http.server 8461    # then open http://localhost:8461
 node --test
 ```
 
-All pattern maths is in `pola.js`, which never touches the page. `kardigan.js` works out the granny squares and how the cardigan goes together. `lembar.js` works out the beanie and sheets with parts left out, and `motif.js` keeps the saved motifs. `resep.js` holds the crocodile, written round by round; `jaring.js` the net, its patterns and the strawberry's leaves; `cetak.js` the PDF page; `mozaik.js` the mosaic motifs and their instructions.
+All pattern maths is in `pola.js`, which never touches the page. `kardigan.js` works out the granny squares and how the cardigan goes together. `lembar.js` works out the beanie and sheets with parts left out, and `motif.js` keeps the saved motifs. `resep.js` holds the crocodile, written round by round; `jaring.js` the net, its patterns and the strawberry's leaves; `cetak.js` the PDF pages and the stitch-symbol diagrams; `mozaik.js` the mosaic motifs and their instructions.
 The templates are in `contoh.js`, with their card pictures in `gambar/`. `tiga.js` draws the 3D preview, `gerak.js` the close-up of the hook, `huruf.js` turns fonts into stitches, and `app.js` is the page itself and its storage.
 
 ---

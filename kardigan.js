@@ -159,6 +159,7 @@ function garisUlar(w, S, satuan, awal, arah) { // sl st di permukaan: 11 garis p
 }
 
 // ---------- Satu bagian ----------
+export const CATATAN_KOTAK = 'Tiap putaran mulai dari sisi depan dan ditutup sl st. Tusukan pertama diganti rantai: ch 1 untuk sc, ch 2 untuk hdc, ch 3 untuk dc, ch 4 untuk tr.';
 const WAKIL = { ch: .45, sc: 1, hdc: 1.45, dc: 2, tr: 2.7, dc2: 3.4, dc3: 5, slst: .5 }; // banyak benang dibanding 1 sc
 export function hitungGranny(p, ukur, kidal = false) {
   const lt = 10 / ukur.tus, letak = p.letak, k = kisi(letak), putaran = [], tusukan = [], cincin = [], pakai = ulang(p.warna.length, 0), hex = p.warna.map(w => w.hex);
@@ -170,7 +171,7 @@ export function hitungGranny(p, ukur, kidal = false) {
       const no = putaran.length + 1, isi = b.isi && Array.isArray(b.isi[0]) ? null : b.isi; if (!b.ular) r++;
       const dua = b.ops && b.ops.some(o => o[2] !== undefined && o[2] !== b.w), urut = dua && (() => { const o = []; for (const [, , w] of b.ops) o.at(-1)?.w === w ? o.at(-1).n++ : o.push({ w, n: 1 }); return o; })();
       const teks = dua ? `(${urut.map(u => `${u.n} dc ${nm.get(hex[u.w])}`).join(', ')}) x 4` : b.teks, kalimat = dua ? `Pakai 2 warna. Di sudut: 5 dc ${nm.get(hex[2])} di satu lubang. Lalu 1 dc di tiap tusukan: ${urut.slice(1).map(u => `${u.n} ${nm.get(hex[u.w])}`).join(', ')}. Ulangi 4 kali.` : b.ular ? b.kalimat : b.kalimat;
-      const catatan = [j ? null : 'Tiap putaran mulai dari sisi depan dan ditutup sl st. Tusukan pertama diganti rantai: ch 1 untuk sc, ch 2 untuk hdc, ch 3 untuk dc, ch 4 untuk tr.', b.catatan,
+      const catatan = [j ? null : CATATAN_KOTAK, b.catatan,
         b.lewat && !b.tepi ? `Satu sudut dilewati untuk leher, jadi ini dirajut sebagai baris, tidak ditutup jadi lingkaran. Sambung benang baru di sela ${b.lewat > 1 || b.grup ? 'pertama ' : ''}setelah sudut itu, lewati 3 sudut lainnya, dan berhenti di sela terakhir sebelumnya.` : null,
         b.tepi && b.lewat ? `Rajut sekeliling kotak: ${sisiKotak(T)} sc di sisi panjang, ${sisiKotak(T) - 10} sc di sisi pendek, dan ${TUSUKAN_LEHER} sc di potongan serongnya.` : null].filter(Boolean).join(' ') || undefined;
       const h = hex[b.w]; putaran.push({ no, n: b.n, hex: h, jenis: 'granny', judul: j ? undefined : judul, kepala: judul, ke: b.ular ? 'Garis ular' : `Putaran ${r} dari ${B.length - (MOTIF_KOTAK[m].ular === undefined ? 0 : 1)}`, label: b.ular ? 'Ular' : `R${r}`, teks: b.ular ? `sl st di permukaan, 11 garis di tiap sisi` : teks, kalimat, catatan });
