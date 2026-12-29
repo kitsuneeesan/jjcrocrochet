@@ -51,6 +51,29 @@ export const GERAK = {
     ['Lilit, tarik lewat 2 lingkaran. Sisa 2 lingkaran.', [{ yo: 1, atas: 1, tip: 172 }, { tip: 236 }, { l1: 0, yo: 0, atas: 0, tip: 182, y1: 234 }]],
     ['Lilit lagi, tarik lewat 2 lingkaran terakhir. Satu dc jadi.', [{ yo: 1, atas: 1, tip: 174 }, { tip: 268 }, { a2: 0, yo: 0, atas: 0, y1: 226, tip: 188, s1: 1, kx: 174, ky: 64, ax: 176, ay: 58 }]],
   ]],
+  hdc: ['hdc (setengah panjang)', { tg: 20, ky: 84, ay: 78 }, [
+    ['Lilitkan benang ke hakpen dulu, sebelum menusuk.', [{ yo: 1, atas: 1, tip: 176, y1: 244 }, { yo: 0, atas: 0, l1: 1 }]],
+    ['Tusuk ke lubang.', [{ tip: 84 }]],
+    ['Lilit, tarik keluar. Sekarang ada 3 lingkaran di hakpen.', [{ yo: 1 }, { tip: 206 }, { tip: 180, yo: 0, a2: 1, y2: 210, ax: 200, ay: 128 }]],
+    ['Lilit lagi, tarik lewat 3 lingkaran sekaligus. Satu hdc jadi.', [{ yo: 1, atas: 1, tip: 172 }, { tip: 268 }, { a2: 0, l1: 0, yo: 0, atas: 0, y1: 226, tip: 188, s1: 1, kx: 174, ky: 84, ax: 176, ay: 78 }]],
+  ]],
+  tr: ['tr (tusukan ekstra panjang)', { tg: 56, ky: 48, ay: 42 }, [
+    ['Lilitkan benang ke hakpen 2 kali, sebelum menusuk.', [{ yo: 1, atas: 1, tip: 176, y1: 250 }, { yo: 0, atas: 0, l1: 1 }, { yo: 1, atas: 1 }, { yo: 0, atas: 0, l1: 2 }]],
+    ['Tusuk ke lubang.', [{ tip: 84 }]],
+    ['Lilit, tarik keluar. Sekarang ada 4 lingkaran di hakpen.', [{ yo: 1 }, { tip: 206 }, { tip: 180, yo: 0, a2: 1, y2: 208, ax: 200, ay: 128 }]],
+    ['Lilit, tarik lewat 2 lingkaran. Sisa 3 lingkaran.', [{ yo: 1, atas: 1, tip: 172 }, { tip: 232 }, { l1: 1, yo: 0, atas: 0, tip: 182, y1: 244 }]],
+    ['Lilit, tarik lewat 2 lingkaran lagi. Sisa 2 lingkaran.', [{ yo: 1, atas: 1, tip: 172 }, { tip: 236 }, { l1: 0, yo: 0, atas: 0, tip: 182, y1: 234 }]],
+    ['Lilit, tarik lewat 2 lingkaran terakhir. Satu tr jadi.', [{ yo: 1, atas: 1, tip: 174 }, { tip: 268 }, { a2: 0, yo: 0, atas: 0, y1: 226, tip: 188, s1: 1, kx: 174, ky: 48, ax: 176, ay: 42 }]],
+  ]],
+  ...Object.fromEntries([[2, 'kelopak 2 dc (dc2tog)'], [3, 'kelopak 3 dc (dc3tog)']].map(([n, nama]) => ['dc' + n, [nama, {}, [
+    ...Array.from({ length: n }, (_, i) => [i ? `Buat dc ke-${i + 1} di lubang yang sama, berhenti di tempat yang sama. Ada ${i + 2} lingkaran.` : 'Lilit, tusuk, tarik keluar, lalu tarik lewat 2 lingkaran. Berhenti di sini, sisa 2 lingkaran.', [{ yo: 1, atas: 1, tip: 176, y1: 250 }, { atas: 0, tip: 84 }, { tip: 206 }, { tip: 178, yo: 0, p: i + 1, ax: 200, ay: 128 }]]),
+    [`Lilitkan benang, tarik lewat ${n + 1} lingkaran sekaligus. ${n} dc jadi satu kelopak.`, [{ yo: 1, atas: 1, tip: 168 }, { tip: 284 }, { p: 0, yo: 0, atas: 0, y1: 226, tip: 188, sp: 1, kx: 174, ax: 176, ay: 98 }]],
+  ]]])),
+  slst: ['sl st (tusuk selip)', {}, [
+    ['Tusuk hakpen ke lubang.', [{ tip: 84 }]],
+    ['Lilitkan benang.', [{ yo: 1 }]],
+    ['Tarik keluar, langsung lewat lingkaran di hakpen. Satu sl st jadi.', [{ tip: 206 }, { tip: 262 }, { yo: 0, tip: 188, r: 1, kx: 174, ax: 176, ay: 98 }]],
+  ]],
   ch: ['ch (rantai)', {}, [
     ['Lilitkan benang ke hakpen.', [{ yo: 1, atas: 1, tip: 182 }]],
     ['Tarik lewat lingkaran di hakpen. Satu rantai jadi.', [{ tip: 262 }, { r: 1, yo: 0, atas: 0, tip: 188, kx: 174, ax: 176, ay: 98 }]],
@@ -97,7 +120,7 @@ export function lukis(s, warna) {
   o.push(...depan);
   const setengah = (y, hx, muka) => `M${hx - 19} ${y}C${hx - 17} ${y + (muka ? 13 : -11)} ${hx + 17} ${y + (muka ? 13 : -11)} ${hx + 19} ${y}`;
   const L = [[s.y1, s.a1, s.c1 ? B : A], [s.y2, s.a2, A], [s.y3, s.a3, A]];
-  if (s.l1 > .01) L.push([s.y1 - 16, s.l1, A]);
+  for (let i = 0; i < Math.ceil(s.l1); i++) L.push([s.y1 - 16 - i * 13, Math.min(1, s.l1 - i), A]);
   for (let i = 0; i < Math.ceil(s.p); i++) L.push([s.y1 - 10 - i * 10, Math.min(1, s.p - i), A]);
   if (s.p > .01) o.push(untai(`M${x + 12} ${s.y1 - 30}C${x + 18} 190 206 172 200 142`, A, 8, Math.min(1, s.p)));
   // sambungan lingkaran ke rajutan

@@ -23,6 +23,7 @@
   <nav id="bagian" aria-label="Bagian"></nav>
   <main>
     <section class="panggung" aria-label="Preview"><div class="lekat">
+      <div id="pandang" role="group" aria-label="Tampilan" hidden></div>
       <div id="tiga"><p id="gagal3d" hidden>Preview 3D tidak bisa jalan di perangkat ini. Polanya tetap lengkap.</p>
         <div id="cara" hidden><div class="judul"><b id="cara-j"></b><button data-m="cara" aria-label="Tutup cara menusuk">×</button></div><svg id="cara-g" viewBox="0 0 400 340" role="img" aria-label="Cara menusuk"></svg><p id="cara-t"></p></div>
       </div>
@@ -46,7 +47,7 @@
   <div id="jenis" class="pilihan" role="group" aria-label="Tusukan lain"></div>
   <button data-tutup>Tutup</button>
 </dialog>
-<div id="pesan" role="status" aria-live="polite"></div>
+<div id="pesan" role="status" aria-live="polite" popover="manual"></div>
 <noscript>Halaman ini butuh JavaScript.</noscript>
 <script type="module" src="app.js"></script>
 </body>

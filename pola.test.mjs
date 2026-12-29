@@ -57,7 +57,7 @@ test('tabung pas ukuran mengikuti keliling', () => {
 test('semua contoh sah, motif tidak terpotong', () => {
   for (const k in CONTOH) {
     const p = buatContoh(k);
-    for (const i of p.item) if (i.jenis === 'bentuk') assert.deepEqual(periksa(i, p, p.item.find(x => x.id === i.motif?.id)).catatan, [], i.nama);
+    for (const i of p.item) if (i.jenis === 'bentuk' && !['granny', 'rakit'].includes(i.tipe)) assert.deepEqual(periksa(i, p, p.item.find(x => x.id === i.motif?.id)).catatan, [], i.nama);
   }
 });
 test('motif terbaca benar dari depan, untuk kedua arah mulai dan kidal', () => {
@@ -180,4 +180,14 @@ test('hiasan dan motif bisa diganti tanpa menghilangkan yang lama', () => {
   const p = buatContoh('tumbler'), n = () => P.kelompokWarna(p).map(x => x.nama), [t, c] = p.item, sel = () => P.hitungBentuk(t, p, c).putaran.some(q => q.sel);
   assert.deepEqual(n(), ['Tepi', 'Badan', 'Tulisan']); assert.ok(sel()); t.hias = 'polos'; assert.deepEqual(n(), ['Tepi', 'Badan']); assert.ok(!sel()); t.hias = 'mozaik'; assert.deepEqual(n(), ['Tepi', 'Badan', 'Mozaik']); assert.ok(!sel());
   const l = buatContoh('lembaran'), g = l.item[0]; assert.equal(P.kelompokWarna(l).length, 3); g.dasar = 'polos'; P.ukuranDasar(g, 40, 390, gambarMotif); assert.equal(g.h, 390); assert.ok(/^0+$/.test(g.sel)); assert.equal(P.kelompokWarna(l).length, 1);
+});
+test('lembaran: bagian tidak dirajut ikut ke pola, data tersimpan, dan ganti ukuran', () => {
+  assert.ok(!/Bagian 1/.test(P.teksChart(buatContoh('lembaran').item[0]))); const Y = buatContoh('kupluk'), c = Y.item[0];
+  const L = P.rapikanGambar({ w: 3, h: 2, sel: '000000', kosong: '010000', bentuk: 'leher' }); assert.equal(L.kosong, '010000'); assert.equal(L.bentuk, 'bebas'); // proyek dari template yang sudah dihapus
+  P.ukuranDasar(c, 130, 57, gambarMotif); assert.equal(c.w, 132); assert.equal(c.kosong.length, c.w * c.h);
+  const t = P.teksChart(c); assert.match(t, /Bagian 6 dari 6:/); assert.match(t, /Setelah baris ini, gunting benang/); assert.match(t, /6 sela tertutup/); assert.match(t, /Sambung benang baru di tusukan ke-\d+ dari/);
+  const B = P.barisChart(c), Q = P.rapikanProyek(JSON.parse(JSON.stringify(Y))).item[0]; assert.equal(Q.kosong, c.kosong); assert.equal(Q.bentuk, 'kupluk'); assert.equal(B.reduce((s, b) => s + b.n, 0), [...c.kosong].filter(v => v === '0').length);
+  P.gantiBenang(Y, 16, 18, gambarMotif); assert.equal(c.w % 6, 0); assert.equal(c.kosong.length, c.w * c.h);
+  assert.ok(!('kosong' in P.rapikanGambar({ w: 2, h: 2, sel: '0000', kosong: '1111' }))); assert.ok(!('kosong' in P.rapikanGambar({ w: 2, h: 2, kosong: 'rusak' })));
+  const kecil = P.rapikanGambar({ w: 4, h: 2, pal: ['#ffffff', '#141414'], sel: '01100110', kosong: '10000000', tempel: [{ w: 99, sel: 'zz', x: 'a' }] }); P.cermin(kecil); assert.equal(kecil.kosong, '00010000'); assert.ok(!kecil.tempel); P.ubahUkuran(kecil, 6, 4); assert.equal(kecil.kosong.length, 24); assert.equal(kecil.kosong.indexOf('1'), 6 + 4);
 });

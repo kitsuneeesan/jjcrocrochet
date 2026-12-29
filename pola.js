@@ -2,7 +2,9 @@
 
 import { RESEP } from './resep.js';
 import { hitungJaring, hitungDaun } from './jaring.js';
+import { hitungGranny, hitungRakit, rapikanKardigan, teksGranny, BENANG_KARDIGAN } from './kardigan.js';
 import { balik, rapikanUbin, tulisLangkah, barisMozaik } from './mozaik.js';
+import { UJUNG, adaKosong, bisaKosong, satukan, sesuaikan, langkahLembar, rapikanLembar } from './lembar.js';
 
 export const TIPE = { bola: 'Bola', tabung: 'Tabung', kerucut: 'Kerucut', siluet: 'Siluet bebas' };
 export const JML_TITIK = 7;
@@ -55,7 +57,7 @@ const LANGKAH = { mr: [0, 1], sc: [1, 1], inc: [1, 2], dec: [2, 1], puff: [1, 1]
 export const uraikan = s => s.split(', ').map(x => { const [, n, op] = x.match(/^(?:(\d+) )?(\S+)$/); return { op, n: +(n || 1) }; });
 
 export function hitungBentuk(p, ukur, chart, kidal = false) {
-  return p.tipe === 'tetap' ? hitungTetap(p, ukur) : p.tipe === 'jaring' ? hitungJaring(p, ukur) : p.tipe === 'daun' ? hitungDaun(p, ukur) : hitungUkuran(p, ukur, chart, kidal);
+  return p.tipe === 'tetap' ? hitungTetap(p, ukur) : p.tipe === 'jaring' ? hitungJaring(p, ukur) : p.tipe === 'daun' ? hitungDaun(p, ukur) : p.tipe === 'granny' ? hitungGranny(p, ukur, kidal) : p.tipe === 'rakit' ? hitungRakit(p, ukur, kidal) : hitungUkuran(p, ukur, chart, kidal);
 }
 function hitungTetap(p, ukur) {
   const R = RESEP[p.resep], lt = 10 / ukur.tus, tb = 10 / ukur.bar, putaran = [], kaki = [], tengah = { ...R.punggung };
@@ -190,6 +192,7 @@ function lilit(p, putaran, c, kidal, catatan) {
 
 // Tiap tusukan hasil, urut pengerjaan, beserta lubang asalnya di putaran sebelumnya.
 export function urutkanTusukan(h) {
+  if (h.tusukan) return h.tusukan;
   const hasil = [];
   for (const q of h.putaran) {
     let k = 0, lubang = 0;
@@ -265,10 +268,11 @@ export function deretWarna(sel) {
   return { isi: deret(sel.slice(0, p)).map(x => ({ n: x.n, hex: x.v })), ulang: sel.length / p };
 }
 
-export const warnaBentuk = h => [...new Set(h.putaran.flatMap(q => q.sel || [q.hex]))];
+export const warnaBentuk = h => h.warna ?? [...new Set(h.putaran.flatMap(q => q.sel || [q.hex]))];
 
 export const CATATAN_SESUAI = '* Disesuaikan, bukan dari catatan pola aslinya.';
 export function teksBentuk(p, h) {
+  if (h.peta) return teksGranny(p, h);
   const nama = namaWarna(warnaBentuk(h)), out = [`${p.nama}${p.n > 1 ? ` (buat ${p.n})` : ''}`];
   out.push(`Mulai dari ${p.dari}. Warna: ${[...nama.values()].join(', ')}.`);
   if (h.rantai) out.push(`Awal: rantai ${h.rantai}, sambung jadi lingkaran.`);
@@ -294,22 +298,35 @@ export const penutup = (p, h) => h.penutup ?? (h.tutup
   : 'Selesaikan dengan sl st, gunting benang. Sisakan panjang kalau mau dijahit.');
 
 // Baris 1 di bawah. Bolak-balik: ganjil kanan ke kiri, genap sebaliknya. Memutar: selalu kanan ke kiri.
+// Kalau ada bagian yang tidak dirajut, satu baris bisa jadi beberapa langkah (no = langkah, baris = baris di gambar).
 export function barisChart(c, kidal = false) {
   const nama = namaWarna(c.pal);
+  if (c.mode !== 'putar' && c.dasar !== 'mozaik') return langkahLembar(c, kidal).map(s => {
+    const o = [];
+    for (let i = 0; i < s.kotak.length; i++) {
+      const t = s.kotak[i], hex = c.pal[t.v], l = o.at(-1), op = t.op === 'sc' ? undefined : t.op;
+      if (op === 'inc' && l?.op === 'inc' && l.di === t.asal[0]) { l.jadi++; continue; }
+      if ((!op || op === 'ch') && l && l.op === op && (op || l.hex === hex)) l.n++; else o.push({ n: 1, hex: op === 'ch' ? undefined : hex, ...(op && { op }), ...(op === 'inc' && { di: t.asal[0], jadi: 1 }) });
+    }
+    const kata = x => x.op === 'ch' ? `ch ${x.n}` : `${x.op ? x.jadi > 2 ? `${x.jadi} sc di satu lubang` : x.op : `${x.n} sc`} ${nama.get(x.hex)}`;
+    return { no: s.no, baris: s.r + 1, bagian: s.bagian, n: s.kotak.length, arah: s.kanan ? 'kanan ke kiri' : 'kiri ke kanan', kanan: s.kanan, deret: o.map(({ di, jadi, ...x }) => jadi > 2 ? { ...x, jadi } : x), isi: o.map(kata).join(', '), catatan: [...s.catatan, ...(s.putus ? ['Setelah baris ini, gunting benang.'] : [])].join(' ') || undefined };
+  });
   return Array.from({ length: c.h }, (_, i) => {
-    const kanan = (c.mode === 'putar' || i % 2 === 0) !== kidal;
-    const sel = [...c.sel.slice((c.h - 1 - i) * c.w, (c.h - i) * c.w)];
-    if (kanan) sel.reverse();
+    const kanan = (c.mode === 'putar' || i % 2 === 0) !== kidal, umum = { no: i + 1, baris: i + 1, bagian: 1, n: c.w, arah: kanan ? 'kanan ke kiri' : 'kiri ke kanan', kanan };
     if (c.dasar === 'mozaik') {
       const hex = c.pal[(i >> 1) % 2], { teks: isi, urutan } = tulisLangkah(barisMozaik(c.ubin.mozaik, c.w, c.h, i, kanan), { balikan: i % 2 === 1 });
-      return { no: i + 1, n: c.w, arah: kanan ? 'kanan ke kiri' : 'kiri ke kanan', kanan, isi, urutan, hex, warna: nama.get(hex), catatan: i === 2 ? 'Rantai dibiarkan menggantung di depan tusukan yang dilewati.' : i === 4 ? 'dc turun masuk ke tusukan yang tadi dilewati, di depan rantainya.' : i ? undefined : 'Mozaik: tiap warna dipakai 2 baris, lalu ganti. Benang yang tidak dipakai dibawa naik di pinggir, tidak perlu digunting.' };
+      return { ...umum, isi, urutan, hex, warna: nama.get(hex), catatan: i === 2 ? 'Rantai dibiarkan menggantung di depan tusukan yang dilewati.' : i === 4 ? 'dc turun masuk ke tusukan yang tadi dilewati, di depan rantainya.' : i ? undefined : 'Mozaik: tiap warna dipakai 2 baris, lalu ganti. Benang yang tidak dipakai dibawa naik di pinggir, tidak perlu digunting.' };
     }
-    return { no: i + 1, n: c.w, arah: kanan ? 'kanan ke kiri' : 'kiri ke kanan', kanan, deret: deret(sel).map(x => ({ n: x.n, hex: c.pal[parseInt(x.v, 36)] })), isi: deret(sel).map(x => `${x.n} sc ${nama.get(c.pal[parseInt(x.v, 36)])}`).join(', ') };
+    const sel = [...c.sel.slice((c.h - 1 - i) * c.w, (c.h - i) * c.w)]; if (kanan) sel.reverse();
+    return { ...umum, deret: deret(sel).map(x => ({ n: x.n, hex: c.pal[parseInt(x.v, 36)] })), isi: deret(sel).map(x => `${x.n} sc ${nama.get(c.pal[parseInt(x.v, 36)])}`).join(', ') };
   });
 }
+const awalChart = c => adaKosong(c) ? (s => s.b - s.a)(langkahLembar(c)[0]) : c.w;
+export const pembuka = c => c.mode === 'putar' ? `Awal: rantai ${c.w}, sambung jadi lingkaran.` : `Awal: rantai ${awalChart(c) + 1}, mulai dari rantai ke-2 dari hakpen. Tiap akhir baris ch 1, lalu balik.`;
+export const penutupChart = c => adaKosong(c) && c.bentuk === 'kupluk' ? `Gunting benang, sisakan yang panjang. Jahit pinggir tiap ujung ke ujung di sebelahnya sampai ${UJUNG} sela tertutup, lalu jahit sisi kiri ke sisi kanan. Terakhir, tarik benang lewat puncaknya, kencangkan, dan ikat di dalam.` : 'Gunting benang, rapikan ujungnya.';
 export function teksChart(c, kidal) {
-  const awal = c.mode === 'putar' ? `Awal: rantai ${c.w}, sambung jadi lingkaran.` : `Awal: rantai ${c.w + 1}, mulai dari rantai ke-2 dari hakpen. Tiap akhir baris: ch 1, balik.`;
-  return [c.nama, `${c.w} tusukan x ${c.h} baris.`, awal, ...barisChart(c, kidal).map(b => `B${b.no} (${b.arah})${b.warna ? `, benang ${b.warna}` : ''}: ${b.isi} [${b.n}]`), ...(c.dasar === 'mozaik' ? ['Tiap warna dipakai 2 baris. dc turun = tusukan panjang ke tusukan yang tadi dilewati, di depan rantai.'] : [])].join('\n');
+  const B = barisChart(c, kidal), bagian = B.at(-1).bagian;
+  return [c.nama, `${c.w} tusukan x ${c.h} baris.`, pembuka(c), ...B.flatMap((b, i) => [...(bagian > 1 && b.bagian !== B[i - 1]?.bagian ? [`Bagian ${b.bagian} dari ${bagian}:`] : []), `B${b.baris} (${b.arah})${b.warna ? `, benang ${b.warna}` : ''}: ${b.isi} [${b.n}]`, ...(b.catatan && c.dasar !== 'mozaik' ? [`  ${b.catatan}`] : [])]), penutupChart(c), ...(c.dasar === 'mozaik' ? ['Tiap warna dipakai 2 baris. dc turun = tusukan panjang ke tusukan yang tadi dilewati, di depan rantai.'] : [])].join('\n');
 }
 
 // ---------- Alat gambar ----------
@@ -330,11 +347,11 @@ export function isiArea(c, x, y, v) {
   c.sel = s.join('');
 }
 const petakan = (c, w, h, f) => { delete c.dasar; let s = ''; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [a, b] = f(x, y); s += a >= 0 && b >= 0 && a < c.w && b < c.h ? c.sel[b * c.w + a] : '0'; } c.sel = s; c.w = w; c.h = h; };
-export const cermin = c => petakan(c, c.w, c.h, (x, y) => [c.w - 1 - x, y]);
+export const cermin = c => { satukan(c); petakan(c, c.w, c.h, (x, y) => [c.w - 1 - x, y]); if (c.kosong) { c.kosong = c.kosong.match(new RegExp(`.{${c.w}}`, 'g')).map(b => [...b].reverse().join('')).join(''); c.tangan = true; } };
 export function ubahUkuran(c, w, h) { // gambar tetap di tengah
   w = batas(Math.round(w), 1, MAKS_LEBAR, c.w); h = batas(Math.round(h), 1, MAKS_SISI, c.h);
   const dx = Math.floor((w - c.w) / 2), dy = Math.floor((h - c.h) / 2);
-  petakan(c, w, h, (x, y) => [x - dx, y - dy]);
+  const lama = { w: c.w, h: c.h }; petakan(c, w, h, (x, y) => [x - dx, y - dy]); sesuaikan(c, lama, [dx, dy]);
 }
 
 // Huruf 5x7, satu karakter base32 per baris.
@@ -410,16 +427,17 @@ export function rapikanBentuk(p = {}) {
   const w = batas(p.w, .5, 60, 8);
   const warna = daftar(p.warna).slice(0, 60).map(x => ({ dari: Math.round(batas(x?.dari, 1, MAKS_PUTARAN, 1)), hex: hexOk(x?.hex, '#ff9ec4'), s: teks(x?.s, undefined) })).sort((a, b) => a.dari - b.dari);
   if (!warna.length) warna.push({ dari: 1, hex: '#ff9ec4' });
+  const kardigan = p.tipe === 'granny' || p.tipe === 'rakit'; if (kardigan) { BENANG_KARDIGAN.slice(0, p.tipe === 'rakit' ? 1 : 5).forEach(([hex, s], i) => { warna[i] = { dari: 1, hex: daftar(p.warna)[i] ? warna[i].hex : hex, s }; }); warna.length = p.tipe === 'rakit' ? 1 : 5; }
   warna[0].dari = 1;
   const m = p.motif, tetap = p.tipe === 'tetap' && Object.hasOwn(RESEP, p.resep);
   return {
-    id: teks(p.id, idBaru()), jenis: 'bentuk', nama: teks(p.nama, 'Bagian'), tipe: tetap ? 'tetap' : pilih(p.tipe, 'bola', ...Object.keys(TIPE), 'jaring', 'daun'), resep: tetap ? p.resep : undefined,
+    id: teks(p.id, idBaru()), jenis: 'bentuk', nama: teks(p.nama, 'Bagian'), tipe: tetap ? 'tetap' : pilih(p.tipe, 'bola', ...Object.keys(TIPE), 'jaring', 'daun', 'granny', 'rakit'), resep: tetap ? p.resep : undefined,
     w, w2: batas(p.w2, 0, 60, w / 2), h: batas(p.h, .5, 80, 8), buka: batas(p.buka, 0, 60, 0), rantai: !!p.rantai, dari: pilih(p.dari, 'bawah', 'atas'), pas: !!p.pas, isi: p.isi !== false,
     n: p.n === 2 ? 2 : 1, warna, titik: Array.from({ length: JML_TITIK }, (_, i) => batas(p.titik?.[i], 0, 1, .7)),
     x: batas(p.x, -60, 60, 0), y: batas(p.y, -60, 100, 0), z: batas(p.z, -60, 60, 0), miring: batas(p.miring, -180, 180, 0),
     motif: m && typeof m === 'object' ? { id: teks(m.id, ''), naik: Math.round(batas(m.naik, -200, 200, 0)), geser: Math.round(batas(m.geser, -300, 300, 0)), ulang: !!m.ulang } : null,
     hias: pilih(p.hias, undefined, 'tulisan', 'mozaik', 'polos'), mozaik: p.hias && p.mozaik ? { ...rapikanUbin(p.mozaik, true), hex: hexOk(p.mozaik.hex, '#7d1128') } : undefined, biji: p.biji ? { hex: hexOk(p.biji.hex, '#141414') } : undefined,
-    ...(p.tipe === 'jaring' && { lubang: Math.round(batas(p.lubang, 1, 3, 2)), tali: batas(p.tali, 0, 150, 35) }),
+    ...(p.tipe === 'jaring' && { lubang: Math.round(batas(p.lubang, 1, 3, 2)), tali: batas(p.tali, 0, 150, 35) }), ...(kardigan && rapikanKardigan(p, p.tipe)),
   };
 }
 export function rapikanGambar(c = {}) {
@@ -433,6 +451,7 @@ export function rapikanGambar(c = {}) {
   if (c.asli === 'garis' || c.asli === 'hati') g.asli = c.asli; else if (g.dasar === 'garis' || g.dasar === 'hati') g.asli = g.dasar;
   if (Array.isArray(c.palS)) g.palS = pal.map((_, i) => teks(c.palS[i], null));
   if (c.tulis && typeof c.tulis === 'object') g.tulis = { teks: typeof c.tulis.teks === 'string' ? c.tulis.teks.slice(0, 30) : '', font: teks(c.tulis.font, 'kotak'), tinggi: Math.round(batas(c.tulis.tinggi, 5, 80, 7)) };
+  rapikanLembar(c, g);
   if (c.bekas?.hasil === sel) { const l = rapikanGambar({ w: c.bekas.w, h: c.bekas.h, sel: c.bekas.sel, pal }); g.bekas = { w: l.w, h: l.h, sel: l.sel, hasil: sel }; }
   return g;
 }
@@ -445,7 +464,7 @@ export function rapikanProyek(p) {
 
 // ---------- Pengaturan mudah: satu proyek sekaligus ----------
 
-const bentukUkur = P => P.item.filter(i => i.jenis === 'bentuk' && i.tipe !== 'tetap');
+const bentukUkur = P => P.item.filter(i => i.jenis === 'bentuk' && !['tetap', 'granny', 'rakit'].includes(i.tipe));
 export const chartMotif = P => new Set(P.item.map(i => i.motif?.id).filter(Boolean));
 export function tinggiProyek(P) {
   const b = bentukUkur(P); return b.length ? Math.max(...b.map(i => i.y + i.h)) - Math.min(...b.map(i => i.y)) : 0;
@@ -463,7 +482,8 @@ export function gantiBenang(P, tus, bar, gambarUlang) {
   }
 }
 export function ukuranDasar(c, w, h, gambarUlang) {
-  c.w = batas(Math.round(w), 6, MAKS_LEBAR, c.w); c.h = batas(Math.round(h), 6, MAKS_SISI, c.h); c.sel = gambarUlang(c.dasar, c.w, c.h, c.ubin?.[c.dasar]);
+  const lama = { w: c.w, h: c.h }; c.w = batas(Math.round(w), 6, MAKS_LEBAR, c.w); if (c.bentuk === 'kupluk' && !c.tangan && bisaKosong(c)) c.w = Math.min(MAKS_LEBAR - MAKS_LEBAR % UJUNG, Math.max(4 * UJUNG, Math.round(c.w / UJUNG) * UJUNG)); c.h = batas(Math.round(h), 6, MAKS_SISI, c.h); c.sel = gambarUlang(c.dasar, c.w, c.h, c.ubin?.[c.dasar]);
+  if (lama.w !== c.w || lama.h !== c.h) sesuaikan(c, lama);
 }
 // Warna yang dipakai bersama jadi satu tombol: [{ nama, hex, ubah(hex) }].
 export function kelompokWarna(P) {
@@ -475,8 +495,8 @@ export function kelompokWarna(P) {
       if (i.hias === 'mozaik') tambah('Mozaik', i.mozaik.hex, v => { i.mozaik.hex = v; });
       if (i.biji) tambah('Biji', i.biji.hex, v => { i.biji.hex = v; });
     } else if (!padam.has(i.id)) {
-      const n = { mozaik: 2, polos: 1 }[i.dasar] ?? i.pal.length, umum = i.asli && i.dasar !== i.asli; // nama warna hanya cocok untuk motif aslinya
-      i.pal.slice(0, n).forEach((h, k) => { if (k || !motif.has(i.id)) tambah(umum ? `Warna ${k + 1}` : i.palS?.[k], h, v => { i.pal[k] = v; }); });
+      const dipakai = i.tempel?.length && bisaKosong(i) ? new Set(i.tempel.flatMap(t => [...t.sel].map(v => parseInt(v, 36)))) : new Set(), n = { mozaik: 2, polos: 1 }[i.dasar] ?? i.pal.length, umum = i.asli && i.dasar !== i.asli; // nama warna hanya cocok untuk motif aslinya
+      i.pal.forEach((h, k) => { if (k >= n && !dipakai.has(k)) return; if (k || !motif.has(i.id)) tambah(umum ? `Warna ${k + 1}` : i.palS?.[k], h, v => { i.pal[k] = v; }); });
     }
   }
   return [...m.values()].map((x, i) => ({ nama: x.nama || `Warna ${i + 1}`, hex: x.hex, ubah: v => x.pakai.forEach(f => f(v)) }));

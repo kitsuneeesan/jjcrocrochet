@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { arahKerja } from './pola.js';
+import { letakJadi } from './kardigan.js';
 
 const MAKS_DETAIL = 40000; // di atas ini hanya bentuk halus yang digambar supaya HP tidak macet
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -33,7 +34,7 @@ export function buatPreview(wadah, saatPilih) {
   const bahanDalam = new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true, side: THREE.DoubleSide });
   const bantu = new THREE.Group(); // penanda lubang, benang, hakpen
   const nyala = new THREE.MeshBasicMaterial({ color: '#e5338f' }), bahanBenang = new THREE.MeshStandardMaterial({ roughness: .9 });
-  const cincin = [0, 1].map(() => new THREE.Mesh(new THREE.TorusGeometry(1, .24, 8, 24), nyala));
+  const cincin = [0, 1, 2].map(() => new THREE.Mesh(new THREE.TorusGeometry(1, .24, 8, 24), nyala));
   const benang = new THREE.Mesh(new THREE.BufferGeometry(), bahanBenang);
   const hakpen = new THREE.Group(), logam = new THREE.MeshStandardMaterial({ color: '#cfd6de', roughness: .35, metalness: .35 });
   const batang = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 14, 12).translate(0, 7.4, 0), logam);
@@ -41,7 +42,8 @@ export function buatPreview(wadah, saatPilih) {
   const pegangan = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, 14, 12).translate(0, 21, 0), new THREE.MeshStandardMaterial({ color: '#e5338f', roughness: .6 }));
   hakpen.add(batang, kepala, pegangan); bantu.add(...cincin, benang, hakpen);
 
-  let isi = [], data = null, langkah = null, ikut = true, putarTujuan = null, geserTujuan = V3(), skalaTujuan = 1, tertunda = 0, pasKe = '';
+  let isi = [], data = null, langkah = null, ikut = true, putarTujuan = null, tertunda = 0, pasKe = '';
+  let titikTujuan = V3(), titikHalus = V3(), skalaTujuan = 1, langsung = true, gambarLalu = 0; // kamera selalu menghadap titikHalus
 
   // Tali jaring: 2 tusukan per baris, naik dari satu sisi, melengkung, turun di sisi seberang.
   const diTali = (b, k) => {
@@ -57,9 +59,32 @@ export function buatPreview(wadah, saatPilih) {
     return { sudut, r, pos: V3(r * c, sy * (y - h.jadi.h / 2), r * s), U: V3(dr * c, sy * dy, dr * s).divideScalar(L), N: V3(dy * c, -sy * dr, dy * s).divideScalar(L) };
   };
 
+  // Lembaran datar: x = kolom, r = baris, menghadap ke depan.
+  const diLembar = (b, x, r, f = 1) => ({ sudut: Math.PI / 2, r: 0, pos: V3((x + .5 - b.h.datar.w / 2) * b.h.lt, (r + f - b.h.datar.h / 2) * b.h.tb, 0), U: V3(0, 1, 0), N: V3(0, 0, 1) });
+  // Kotak granny: tiap tusukan bawa letaknya sendiri. jadi = sudah dijahit jadi kardigan, selain itu datar.
+  const utuh = b => b.p.tipe === 'rakit' || (data.semua && langkah === null);
+  const petakan = (b, q, l) => { if (!utuh(b)) return V3(q[0], q[1] - b.h.jadi.h / 2, 0); const P = b.h.peta, p = letakJadi(P, l ?? P.letak, q); return V3(p[0], p[1] - P.sB, p[2]); };
+  const muka = (b, q, l) => utuh(b) ? V3().crossVectors(petakan(b, [q[0] + .3, q[1]], l).sub(petakan(b, [q[0] - .3, q[1]], l)), petakan(b, [q[0], q[1] + .3], l).sub(petakan(b, [q[0], q[1] - .3], l))).normalize() : V3(0, 0, 1);
+  const diKotak = (q, t, b) => ({ sudut: Math.PI / 2, r: 0, pos: petakan(b, q), U: V3(Math.cos(t.sudut), Math.sin(t.sudut), 0), N: V3(0, 0, 1) });
+  function matriksPeta(b, t) {
+    const a = petakan(b, t.b, t.letak), z = petakan(b, t.a, t.letak), U = z.clone().sub(a), L = U.length() || .01, N = muka(b, t.p, t.letak), m = new THREE.Matrix4(); U.divideScalar(L); N.addScaledVector(U, -N.dot(U)).normalize();
+    return m.makeBasis(V3().crossVectors(U, N), U, N).scale(V3(t.lb, L * (t.op === 'ch' || t.op === 'slst' ? 1.15 : .98), b.h.lt * .62)).setPosition(a.lerp(z, .5).addScaledVector(N, b.h.lt * (t.muka ? .5 : .12)));
+  }
+  function alasPeta(b, detail) { // lapisan warna di belakang tusukan, supaya celahnya tidak tembus ke belakang
+    const pos = [], war = [], idx = [], c = new THREE.Color(), taruh = q => { const p = petakan(b, q).addScaledVector(muka(b, q), -b.h.lt * .16); pos.push(p.x, p.y, p.z); war.push(c.r, c.g, c.b); };
+    for (const r of b.h.cincin) { c.set(r.hex).multiplyScalar(detail ? .5 : 1); const n0 = pos.length / 3; r.dalam.forEach((q, i) => { taruh(q); taruh(r.luar[i]); }); for (let i = 0; i < r.dalam.length - 1; i++) { const a = n0 + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(war, 3)); g.setIndex(idx); g.computeVertexNormals(); return new THREE.Mesh(g, bahanDalam);
+  }
+  const letak = (b, t, f = 1) => b.h.peta ? diKotak(t.p, t, b) : b.h.datar ? diLembar(b, t.x, t.r, f) : titik(b, t.no, t.k, t.n, f);
+
   // Tusukan yang bentuknya bukan V biasa.
   function tegakan(b, t) {
     const { h } = b, m = new THREE.Matrix4(), X = V3(), pasang = (q, x, y, z) => (X.crossVectors(q.U, q.N), m.makeBasis(X, q.U, q.N).scale(V3(x, y, z)).setPosition(q.pos));
+    if (h.datar) {
+      if (t.op === 'ch') return m.makeBasis(V3(0, -1, 0), V3(1, 0, 0), V3(0, 0, 1)).scale(V3(h.lt * .7, h.lt * 1.15, h.lt * .7)).setPosition(letak(b, t, .5).pos);
+      if (t.op === 'turun') { const q = diLembar(b, t.x, (t.br + 1 + t.r) / 2, .5); q.pos.z = h.lt * .3; return pasang(q, h.lt * 1.12, h.tb * (t.r - t.br) * .98, h.lt * .8); }
+      return pasang(letak(b, t, .5), h.lt * 1.15, h.tb * 1.02, h.lt * .8);
+    }
     if (t.op === 'ch') { // rebah di puncak baris, menyambung antar dc
       const q = titik(b, t.no, t.k, t.n, 1), Y = V3().crossVectors(q.U, q.N).multiplyScalar(-b.arah);
       return m.makeBasis(V3().crossVectors(Y, q.N), Y, q.N).scale(V3(h.lt * .95, h.lt * 1.2, h.lt * .9)).setPosition(q.pos);
@@ -73,10 +98,19 @@ export function buatPreview(wadah, saatPilih) {
     return null;
   }
 
+  // Alas lembaran: satu bidang berwarna per kotak, tembus di bagian yang tidak dirajut.
+  function alas(b, detail) {
+    const { w, h: H } = b.h.datar, d = new Uint8Array(w * H * 4), c = new THREE.Color(), k = detail ? .3 : 1;
+    for (const t of b.tusukan) { c.set(t.alas).convertLinearToSRGB(); const i = (t.r * w + t.x) * 4, g = .45 + .55 * k; d[i] = c.r * 255 * g; d[i + 1] = c.g * 255 * g; d[i + 2] = c.b * 255 * g; d[i + 3] = t.op === 'ch' && !b.mozaik ? 0 : 255; }
+    const peta = new THREE.DataTexture(d, w, H); peta.colorSpace = THREE.SRGBColorSpace; peta.needsUpdate = true;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w * b.h.lt, H * b.h.tb), new THREE.MeshStandardMaterial({ map: peta, alphaTest: .5, side: THREE.DoubleSide, roughness: 1 })); m.position.z = -b.h.lt * .12; return m;
+  }
   function bagian(b, detail) {
     const { h, p } = b, g = new THREE.Group(), tinggi = h.tb * 1.02;
     // kulit dalam supaya sela tusukan tidak bolong
-    const RUAS = 40, pos = [], war = [], idx = [], c = new THREE.Color(), sy = p.dari === 'atas' ? -1 : 1, cincinY = h.y.map((y, i) => [Math.max(0, h.r[i] - h.lt * .22), y]);
+    const RUAS = 40; let dalam;
+    if (h.peta) dalam = alasPeta(b, detail); else if (h.datar) dalam = alas(b, detail); else {
+    const pos = [], war = [], idx = [], c = new THREE.Color(), sy = p.dari === 'atas' ? -1 : 1, cincinY = h.y.map((y, i) => [Math.max(0, h.r[i] - h.lt * .22), y]);
     if (h.kulit) cincinY.length = h.kulit + 1; else if (h.tutup) cincinY.push([0, h.y.at(-1)]); // kulit: jaring dan daun hanya rapat di awal
     cincinY.forEach(([r, y], i) => {
       c.set(h.putaran[Math.min(h.putaran.length, Math.max(1, i)) - 1].hex).multiplyScalar(detail ? .55 : 1);
@@ -85,13 +119,15 @@ export function buatPreview(wadah, saatPilih) {
     for (let i = 0; i < cincinY.length - 1; i++) for (let k = 0; k < RUAS; k++) { const a = i * (RUAS + 1) + k, d = a + RUAS + 1; idx.push(...(sy > 0 ? [a, d, a + 1, a + 1, d, d + 1] : [a, a + 1, d, a + 1, d + 1, d])); }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(war, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-    const dalam = new THREE.Mesh(geo, bahanDalam); g.add(dalam);
+    dalam = new THREE.Mesh(geo, bahanDalam);
+    }
+    g.add(dalam);
     let V = null;
     if (detail) {
       V = new THREE.InstancedMesh(geoV, bahan, b.tusukan.length);
       const m = new THREE.Matrix4(), X = V3(), sk = V3();
       b.matriks = b.tusukan.map(t => {
-        const khusus = tegakan(b, t); if (khusus) return khusus;
+        const khusus = h.peta ? matriksPeta(b, t) : tegakan(b, t); if (khusus) return khusus;
         const q = titik(b, t.no, t.k, t.n, .5), lebar = Math.min(1.15 * h.lt, 2 * Math.PI * Math.max(q.r, .1) / t.n), puff = t.op === 'puff';
         if (puff) q.pos.addScaledVector(q.N, h.lt * .5);
         X.crossVectors(q.U, q.N); m.makeBasis(X, q.U, q.N).scale(puff ? sk.set(lebar * 1.3, tinggi * 1.25, h.lt * 2.2) : sk.set(lebar, tinggi, h.lt * .8)).setPosition(q.pos);
@@ -113,6 +149,10 @@ export function buatPreview(wadah, saatPilih) {
       G.scale.set(h.lt, h.lt, h.lt * .75); G.position.copy(q.pos);
       const arah = q.N.clone().addScaledVector(V3(0, 0, 1), -.35).normalize(), Z = V3(0, 0, 1).addScaledVector(arah, -arah.z).normalize();
       G.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3().crossVectors(arah, Z), arah, Z)); pasang(G, no, k);
+    }
+    if (h.kancing) for (const q of h.kancing) {
+      const N = muka(b, q, 'kanan'), m = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 10).scale(1, 1, .5), new THREE.MeshStandardMaterial({ color: b.p.warna[0].hex, roughness: .8 })); m.material.color.multiplyScalar(.8);
+      m.position.copy(petakan(b, q, 'kanan')).addScaledVector(N, .5); m.quaternion.setFromUnitVectors(V3(0, 0, 1), N); pasang(m, h.putaran.length, 0);
     }
     if (h.biji?.length) {
       const warna = new THREE.MeshStandardMaterial({ color: b.p.biji.hex, roughness: .7 }), geo = new THREE.SphereGeometry(.5, 10, 8);
@@ -138,29 +178,29 @@ export function buatPreview(wadah, saatPilih) {
     const latar = new THREE.Color(getComputedStyle(wadah).getPropertyValue('--panggung').trim() || '#ffd800'), c = new THREE.Color();
     for (const x of isi) {
       if (!x.V) continue;
-      const diam = langkah === null, redup = diam && (data.sorot || data.maju != null);
+      const diam = langkah === null, redup = diam && (data.sorot || data.maju != null) && !(x.b.h.peta && data.semua && x.b.p.id !== data.fokus && !data.sorot);
       x.b.tusukan.forEach((t, i) => {
         c.set(t.hex);
         if (diam && data.sorot) { if (!(x.b.p.id === data.fokus && t.no === data.sorot)) c.lerp(latar, .72); }
-        else if (diam && data.maju != null) { // sudah jadi: warna asli, sedang dikerjakan: kontras, belum: pudar
+        else if (redup) { // sudah jadi: warna asli, sedang dikerjakan: kontras, belum: pudar
           if (t.no === data.maju + 1) c.lerp(c.getHSL({}).l > .45 ? hitam : putih, .62); else if (t.no > data.maju) c.lerp(latar, .78);
         }
         x.V.setColorAt(i, c);
       });
       x.hias.forEach(o => { if (diam) o.m.visible = o.botol ? !redup : !redup || (!data.sorot && data.maju >= o.no); });
       x.V.instanceColor.needsUpdate = true;
-      x.dalam.visible = !redup || langkah !== null;
+      x.dalam.visible = x.b.h.datar || x.b.h.peta ? !redup && diam : !redup || !diam;
     }
   }
 
   function susun() {
-    for (const x of isi) { akar.remove(x.g); x.dalam.geometry.dispose(); x.V?.dispose(); x.hias.forEach(o => o.m.traverse(m => m.geometry?.dispose())); }
-    akar.remove(bantu); isi = []; akar.quaternion.identity(); akar.position.set(0, 0, 0); akar.scale.setScalar(1);
+    for (const x of isi) { akar.remove(x.g); x.dalam.geometry.dispose(); if (x.b.h.datar) { x.dalam.material.map.dispose(); x.dalam.material.dispose(); } x.V?.dispose(); x.hias.forEach(o => o.m.traverse(m => m.geometry?.dispose())); }
+    akar.remove(bantu); isi = []; akar.quaternion.identity(); akar.position.set(0, 0, 0); akar.scale.setScalar(1); langsung = true;
     const main = langkah !== null, tampil = data.bagian.filter(b => (data.semua && !main) || b.p.id === data.fokus);
     const detail = tampil.reduce((s, b) => s + b.tusukan.length * b.p.n, 0) <= MAKS_DETAIL;
     for (const b of tampil) for (let k = 0; k < (data.semua && !main ? b.p.n : 1); k++) {
       const x = bagian(b, detail), s = k ? -1 : 1;
-      if (data.semua && !main) { x.g.position.set(s * b.p.x, b.p.y + b.h.jadi.h / 2, b.p.z); x.g.rotation.z = s * b.p.miring * Math.PI / 180; }
+      if (data.semua && !main && !b.h.peta) { x.g.position.set(s * b.p.x, b.p.y + b.h.jadi.h / 2, b.p.z); x.g.rotation.z = s * b.p.miring * Math.PI / 180; }
       if (!main && b.h.rebah) x.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(0, 0, 1), V3(1, 0, 0), V3(0, 1, 0))); // telungkup, moncong di kiri, punggung di atas
       isi.push(x); akar.add(x.g);
     }
@@ -169,14 +209,15 @@ export function buatPreview(wadah, saatPilih) {
   }
 
   function pas(paksa) { // kamera dipaskan ulang hanya saat yang dilihat berganti
-    const kotak = new THREE.Box3(); akar.updateMatrixWorld(true); isi.forEach(x => kotak.expandByObject(x.b.h.kulit && x.V ? x.V : x.dalam));
+    const kotak = new THREE.Box3(); akar.updateMatrixWorld(true); isi.forEach(x => kotak.expandByObject((x.b.h.kulit || (x.b.h.peta && !x.b.h.cincin.length)) && x.V ? x.V : x.dalam));
     if (kotak.isEmpty()) return;
     const bola = kotak.getBoundingSphere(new THREE.Sphere()), main = langkah !== null; if (main) bola.center.set(0, 0, 0);
     const kunci = [data.proyek, data.semua ? '*' : data.fokus, main].join(), beda = Math.abs(bola.radius / (pas.r || 1) - 1);
-    if (!paksa && kunci === pasKe && beda < .25) { kendali.target.copy(bola.center); kendali.update(); return; }
+    if (!paksa && kunci === pasKe && beda < (isi[0].b.h.peta ? .02 : .25)) { kendali.target.copy(bola.center); kendali.update(); return; }
     pasKe = kunci; pas.r = bola.radius;
-    const sempit = Math.min(1, kamera.aspect), jauh = bola.radius * (main ? .8 : 1.1) / Math.sin(16 * Math.PI / 180) / sempit;
-    kendali.target.copy(bola.center); kamera.position.copy(bola.center).add((main ? V3(0, 0, 1) : isi[0].b.h.rebah ? V3(-.45, .55, 1) : V3(.1, .26, 1)).normalize().multiplyScalar(jauh));
+    const balik = data.belakang && !main ? -1 : 1; sinar.position.set(-4 * balik, 7, 8 * balik); // lampunya ikut ke sisi yang dilihat
+    const sempit = Math.min(1, kamera.aspect), jauh = bola.radius * (main ? .8 : isi[0].b.h.peta ? .92 : 1.1) / Math.sin(16 * Math.PI / 180) / sempit;
+    kendali.target.copy(bola.center); kamera.position.copy(bola.center).add((main || isi[0].b.h.peta ? V3(0, 0, balik) : isi[0].b.h.rebah ? V3(-.45, .55, 1) : V3(.1, .26, 1)).normalize().multiplyScalar(jauh));
     kendali.minDistance = bola.radius * (main ? .5 : 1.2); kendali.maxDistance = jauh * 3; kendali.update();
   }
 
@@ -191,7 +232,7 @@ export function buatPreview(wadah, saatPilih) {
     x.hias.forEach(o => { o.m.visible = !o.botol && (t.no > o.no || (t.no === o.no && t.k >= o.k)); });
     x.dalam.geometry.setDrawRange(0, Math.max(0, t.no - 1) * x.RUAS * 6);
     const dari = b.h.putaran[t.no - 1].dari;
-    const lubang = t.op === 'ch' ? [titik(b, t.no, t.k - 1, t.n)] : t.asal.length ? t.asal.map(k => t.diri ? titik(b, t.no, k, t.n) : titik(b, t.no - (t.op === 'turun' ? 2 : 1), k, dari)) : [{ ...titik(b, 1, t.k, t.n, 0), pos: V3(0, titik(b, 1, 0, 6, 0).pos.y, 0) }];
+    const lubang = b.h.peta ? (t.op === 'ch' ? [letak(b, T[Math.max(0, i - 1)])] : t.lubang.map(q => diKotak(q, t, b))) : b.h.datar ? (t.op === 'ch' ? [letak(b, T[Math.max(0, i - 1)])] : t.asal.map(k => diLembar(b, k, t.br))) : t.op === 'ch' ? [titik(b, t.no, t.k - 1, t.n)] : t.asal.length ? t.asal.map(k => t.diri ? titik(b, t.no, k, t.n) : titik(b, t.no - (t.op === 'turun' ? 2 : 1), k, dari)) : [{ ...titik(b, 1, t.k, t.n, 0), pos: V3(0, titik(b, 1, 0, 6, 0).pos.y, 0) }];
     cincin.forEach((c, k) => {
       const q = lubang[k]; c.visible = !!q && t.op !== 'ch'; if (!q) return;
       c.position.copy(q.pos).addScaledVector(q.N, lt * .45); c.scale.setScalar(lt * .5); c.quaternion.setFromUnitVectors(V3(0, 0, 1), q.N);
@@ -201,7 +242,7 @@ export function buatPreview(wadah, saatPilih) {
     const arah = q.N.clone().addScaledVector(q.U, -.55).normalize();
     hakpen.scale.setScalar(lt * .42); hakpen.quaternion.setFromUnitVectors(V3(0, 1, 0), arah);
     hakpen.position.copy(q.pos).addScaledVector(q.N, lt * (1.9 - 2.1 * masuk));
-    const lalu = i ? titik(b, T[i - 1].no, T[i - 1].k, T[i - 1].n) : null, awal = lalu ? lalu.pos : q.pos, ujung = hakpen.position;
+    const lalu = i && (b.h.peta ? Math.hypot(T[i - 1].p[0] - t.p[0], T[i - 1].p[1] - t.p[1]) < 5 * lt : !b.h.datar || Math.abs(T[i - 1].x - t.x) < 3) ? letak(b, T[i - 1]) : null, awal = lalu ? lalu.pos : q.pos, ujung = hakpen.position;
     const tengah = awal.clone().lerp(ujung, .5).addScaledVector(q.N, lt * 1.6);
     benang.geometry.dispose(); benang.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([awal.clone(), tengah, ujung.clone()]), 12, lt * .17, 6);
     bahanBenang.color.set(t.hex);
@@ -209,8 +250,10 @@ export function buatPreview(wadah, saatPilih) {
       // Pegang seperti saat merajut: tusukan aktif menghadap kita, pinggir yang dikerjakan di atas.
       const balik = b.p.dari === 'atas', beta = Math.atan2(balik ? -q.N.y : q.N.y, Math.hypot(q.N.x, q.N.z)), sumbu = (x, y, z, a) => new THREE.Quaternion().setFromAxisAngle(V3(x, y, z), a);
       putarTujuan = sumbu(1, 0, 0, beta * .85).multiply(sumbu(0, 0, 1, balik ? Math.PI : 0)).multiply(sumbu(0, 1, 0, q.sudut - Math.PI / 2));
-      skalaTujuan = Math.max(1, Math.min(3, (pas.r || 1) / (1.5 * Math.max(...b.h.r.slice(0, t.no + 1), b.h.y[t.no] / 2))));
-      geserTujuan.copy(q.pos).applyQuaternion(putarTujuan).multiplyScalar(-.8 * skalaTujuan).setZ(0);
+      if (b.h.peta) putarTujuan = sumbu(0, 0, 1, Math.PI / 2 - t.sudut); // sisi yang dikerjakan selalu di atas
+      const a = kamera.aspect; // lembaran: sekitar 20 tusukan terlihat, supaya tiap tusukan jelas
+      skalaTujuan = b.h.datar || b.h.peta ? Math.max(1, .83 * pas.r * Math.max(1, a) / ((a < 1.2 ? 9 : 13) * lt)) : Math.max(1, Math.min(3, (pas.r || 1) / (1.5 * Math.max(...b.h.r.slice(0, t.no + 1), b.h.y[t.no] / 2))));
+      titikTujuan.copy(q.pos); if (langsung) kejar(0);
     }
   }
 
@@ -223,10 +266,19 @@ export function buatPreview(wadah, saatPilih) {
   }
   let geserX = 0; // geser gambar ke kanan supaya tidak tertutup kotak cara menusuk
   function atasLayar() { const { clientWidth: w, clientHeight: t } = wadah; if (geserX) kamera.setViewOffset(w, t, -w * geserX, 0, w, t); else kamera.clearViewOffset(); }
+  // Kejar tusukan aktif. Dihitung dari waktu, bukan jumlah gambar, dan sisanya dibatasi: di HP lambat pun tusukan tidak lepas dari pandangan.
+  function kejar(dt) {
+    const a = langsung ? 1 : 1 - Math.exp(-dt * 7), lt = isi[0]?.b.h.lt ?? 1; langsung = false;
+    akar.quaternion.slerp(putarTujuan, a); const sudut = akar.quaternion.angleTo(putarTujuan); if (sudut > .6) akar.quaternion.slerp(putarTujuan, 1 - .6 / sudut);
+    titikHalus.lerp(titikTujuan, a); const jauh = titikHalus.distanceTo(titikTujuan); if (jauh > 2 * lt) titikHalus.lerp(titikTujuan, 1 - 2 * lt / jauh);
+    const beda = skalaTujuan - akar.scale.x; akar.scale.setScalar(akar.scale.x + beda * a);
+    akar.position.copy(titikHalus).applyQuaternion(akar.quaternion).multiplyScalar(-akar.scale.x);
+    return sudut > .004 || jauh > lt * .02 || Math.abs(beda) > .002;
+  }
   function minta() { tertunda ||= requestAnimationFrame(gambar); }
   function gambar() {
-    tertunda = 0;
-    if (langkah !== null && ikut && putarTujuan && (akar.quaternion.angleTo(putarTujuan) > .004 || akar.position.distanceTo(geserTujuan) > .01)) { akar.quaternion.slerp(putarTujuan, .14); akar.position.lerp(geserTujuan, .14); akar.scale.setScalar(akar.scale.x + (skalaTujuan - akar.scale.x) * .14); minta(); }
+    tertunda = 0; const kini = performance.now(), jeda = kini - gambarLalu; gambarLalu = kini;
+    if (langkah !== null && ikut && putarTujuan && kejar(jeda > 400 ? 1 / 60 : jeda / 1000)) minta();
     mesin.render(layar, kamera);
   }
 
@@ -253,6 +305,8 @@ export function buatPreview(wadah, saatPilih) {
     main(t) { const ganti = (t === null) !== (langkah === null); langkah = t; if (ganti) susun(); else { terapkanLangkah(); minta(); } },
     ikuti(v) { ikut = v; terapkanLangkah(); minta(); },
     pas() { pas(true); minta(); }, tengok,
+    sisi(belakang) { data.belakang = belakang; pas(true); minta(); },
+    hadap() { const j = kamera.position.distanceTo(kendali.target); kamera.position.copy(kendali.target).add(V3(0, 0, j)); kendali.update(); minta(); }, // kembali ke depan tusukan aktif
     geser(x) { if (x === geserX) return; geserX = x; atasLayar(); minta(); },
     warnai() { if (data) { warnai(); minta(); } },
     bisaMain: () => !!isi[0]?.V,

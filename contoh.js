@@ -1,5 +1,7 @@
 // Template siap pakai. Ukuran dalam cm. s = nama warna yang muncul di langkah Atur.
 import { rapikanProyek, chartKosong, gantiTulisan } from './pola.js';
+import { buatKupluk } from './lembar.js';
+import { ISI_AWAL, BENANG_KARDIGAN } from './kardigan.js';
 import { UBIN, gambarMozaik, ulangUbin } from './mozaik.js';
 
 const w = (hex, s, dari = 1) => ({ dari, hex, s });
@@ -33,6 +35,11 @@ export function gambarMotif(jenis, W, H, ubin) {
 const gambar = (nama, W, H, warna, dasar) => ({ ...chartKosong(nama, W, H, warna.map(x => x.hex)), palS: warna.map(x => x.s), sel: gambarMotif(dasar, W, H), dasar, asli: dasar });
 
 export const CONTOH = {
+  lembaran: ['Lembaran', 'Bentuk dan motif bebas', () => ({ item: [gambar('Lembaran', 96, 104, [w('#f3e3c3', 'Dasar'), w('#e0282e', 'Hati 1'), w('#1fa7a0', 'Hati 2 dan tepi')], 'hati')] })],
+  kardigan: ['Kardigan', 'Kotak granny, 5 bagian', () => {
+    const warna = BENANG_KARDIGAN.map(([hex, s]) => w(hex, s)), g = (nama, letak) => b(nama, 'granny', 48, 48, warna, { letak, kotak: ISI_AWAL[letak], isi: false });
+    return { tus: 12.08, bar: 16, item: [g('Belakang', 'belakang'), g('Depan kanan', 'kanan'), g('Depan kiri', 'kiri'), g('Lengan kanan', 'lkanan'), g('Lengan kiri', 'lkiri'), b('Jahit dan pinggiran', 'rakit', 48, 48, warna.slice(0, 1), { isi: false })] };
+  }],
   tumbler: ['Case tumbler', 'Tulis nama atau motif mozaik', () => {
     const c = chartKosong('Motif nama', 25, 11, ['#ff9ec4', '#7d1128'], 'putar'); gantiTulisan(c, HALO, 1);
     Object.assign(c, { palS: [null, 'Tulisan'], tulis: { teks: 'Halo', font: 'sambung', tinggi: 16 } });
@@ -44,6 +51,7 @@ export const CONTOH = {
     b('Daun', 'daun', 3.8, 1.35, w('#2c9447', 'Daun'), { dari: 'atas', isi: false, y: 4.65 }),
   ] })],
   buaya: ['Buaya', 'Punggung bertonjolan', () => ({ item: [b('Buaya', 'tetap', 2.6, 15, w('#ff86b8', 'Badan'), { resep: 'buaya' })] })],
+  kupluk: ['Kupluk', 'Dirajut datar, lalu dijahit', () => ({ item: [{ ...gambar('Kupluk', 132, 57, [w('#f3e3c3', 'Dasar'), w('#e0282e', 'Hati 1'), w('#1fa7a0', 'Hati 2 dan tepi')], 'hati'), bentuk: 'kupluk', kosong: buatKupluk(132, 57) }] })],
   beruang: ['Boneka beruang', '7 bagian yang dijahit', () => {
     const bulu = (d = 1) => w('#c69467', 'Bulu', d), baju = d => w('#a6e02b', 'Baju', d), krem = () => w('#f3e3c3', 'Moncong dan telapak');
     return { item: [
@@ -57,6 +65,5 @@ export const CONTOH = {
     ] };
   }],
   dasi: ['Dasi garis miring', 'Lembaran, bolak-balik', () => ({ item: [gambar('Dasi', 15, 130, [w('#17285c', 'Dasar'), w('#ffd02e', 'Garis tebal'), w('#ffffff', 'Garis tipis')], 'garis')] })],
-  lembaran: ['Lembaran', 'Rompi, syal, taplak, bebas', () => ({ item: [gambar('Lembaran', 96, 104, [w('#f3e3c3', 'Dasar'), w('#e0282e', 'Hati 1'), w('#1fa7a0', 'Hati 2 dan tepi')], 'hati')] })],
 };
 export const buatContoh = k => rapikanProyek({ nama: CONTOH[k][0], asal: k, ...CONTOH[k][2]() });
